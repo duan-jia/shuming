@@ -269,7 +269,8 @@ void ChatService::stream(const HttpRequest& req, const RouteParams& params, std:
         started["request_id"] = request_id;
         sse_ctx->send_event("message", started.dump());
 
-        auto* engine = ctx_.model_mgr->get_engine(model_name);
+        auto* engine = (model_name.empty() || model_name == "remote")
+            ? ctx_.generation_engine.get() : nullptr;
         if (!engine || !engine->is_loaded()) {
             send_sse_error(sse_ctx, "No model loaded");
             return;

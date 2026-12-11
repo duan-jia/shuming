@@ -57,7 +57,7 @@ EMOS 提供简洁的论文问答体验；知识检索、文档阅读和来源下
           / BM25     源 PDF      可选网页服务
 ```
 
-生成模型通过 OpenAI 兼容 API 接入，与知识索引和业务数据独立部署。默认模型配置为 **Qwen3.8-27B**，检索嵌入采用 **BGE-small-zh-v1.5**。模型服务、硬件配置与验证记录见[模型部署指南](deploy/models/README.md)。
+生成模型通过 OpenAI 兼容 API 接入，与知识索引和业务数据独立部署。本地默认连接 **Strata / Qwen4-35B-A3B**，检索嵌入采用 **BGE-small-zh-v1.5**。模型服务、硬件配置与验证记录见[模型部署指南](deploy/models/README.md)。
 
 ## 快速开始
 

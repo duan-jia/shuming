@@ -49,21 +49,20 @@ server.port          HTTP 端口 (默认 8080)
 mysql.{host,port,user,password,database,pool_size}
 jwt.{secret,expiry_seconds}
 admin.{username,default_password}         首次启动创建的管理员
-inference.{n_ctx,n_batch,n_threads,...}   LLM 推理参数
+inference.system_prompt                   生成请求的系统提示词
 rag.storage_dir                           向量索引存储目录
 rag.query_rewrite.{enabled,model,...}     将用户查询重写为英文检索 query, 失败自动回退
 rate_limiter.rules[]                      聊天接口进程内固定窗口限流
-scheduler.num_workers                     推理线程数
+scheduler.num_workers                     应用侧生成请求的 worker 数
 http_threads                              HTTP 线程数
-remote_engine.{endpoint,model,api_key}    远程生成服务（本地模型未加载时也可使用）
+remote_engine.{endpoint,model,api_key}    生成服务的连接配置
 ```
 
-命令行参数优先级: `--port/--model/... > config.json > 代码默认值`
+命令行参数优先级为 `--port/--embedding-model/... > config.json > 代码默认值`。
 
 远程模型的上下文容量由 `remote_engine.context_window_tokens` 显式配置，不会自动从模型名称推断。
 使用支持百万上下文的 DeepSeek Flash 时，可设为 `1000000`，并将
-`agent.max_output_tokens` 设为 `32768`，作为 Agent 聊天的默认回答上限；
-`inference.max_tokens` 可同步设为 `32768`。本地模型仍需按实际部署容量配置。
+`agent.max_output_tokens` 设为 `32768`，作为 Agent 聊天的默认回答上限。本地模型按实际部署容量配置。
 聊天请求可通过 `max_tokens` 覆盖默认值，允许范围为 `1` 至 `65536`；
 `agent.max_output_tokens = 0` 表示不向远程服务指定输出上限。
 上下文检查保留 10% 余量，并扣除回答预留，剩余空间用于输入和工具交互。

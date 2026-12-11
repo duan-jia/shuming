@@ -21,8 +21,8 @@ from pdf_text import extract_pages
 from paper_card import build_prompt, markdown_for, normalize_card
 
 
-DEFAULT_ENDPOINT = "http://127.0.0.1:8010/v1"
-DEFAULT_MODEL = "Qwen3.8-27B"
+DEFAULT_ENDPOINT = "http://127.0.0.1:18088/v1"
+DEFAULT_MODEL = "qwen4-35b-a3b-ud-iq4_xs"
 
 
 def project_root() -> Path:

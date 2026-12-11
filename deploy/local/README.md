@@ -1,7 +1,5 @@
 # 本地 Docker 测试
 
-> 新安装默认生成服务改为Qwen3.8-27B，见[模型指南](../models/README.md)。本文件的已有Compose网络不自动迁移：容器里的127.0.0.1不是模型宿主机。下文DeepSeek说明仅为显式云服务替代方案，不能视为当前默认配置。
-
 从仓库根目录执行。需要 Docker Compose、Python 3；首次构建需要访问 Ubuntu、npm、GitHub 和 Hugging Face。
 
 ```bash
@@ -19,24 +17,21 @@ docker compose -f deploy/local/compose.yml up -d --build
 
 本地配置和文件数据在 `.tmp/local-deploy/`，MySQL 在 `shuming-local_mysql-data` 卷中，均独立于现有部署。配置与 `.env` 权限为 `0600`，不提交 Git。前端包含 Python 与 pypdf，可执行论文处理脚本。
 
-默认可测试登录、会话、Markdown 文档入库和真实 BGE 检索。DeepSeek 问答、网页搜索
-和 PDF 处理共用一把 Key，在 `deploy/local/.env` 中填写一次：
+## 连接 Strata
 
-```dotenv
-DEEPSEEK_API_KEY=你的实际Key
-```
+新配置使用 `http://host.docker.internal:18088/v1`。Docker Desktop 下按[模型指南](../models/README.md)启动 Strata，并设置 `STRATA_ALLOWED_HOSTS=host.docker.internal`，让请求通过 Strata 的 Host 检查。其他 Docker 环境可指定各自可达的 Strata 地址。
 
-`.tmp/local-deploy/config.json` 的 `remote_engine.endpoint` / `model` 仍需设置为可用值；
-网页搜索需 `web_search.enabled=true`。搜索可通过 `DEEPSEEK_SEARCH_API_KEY` 单独覆盖，
-否则复用问答 Key。不要将真实 Key 提交 Git。
-
-修改 .env 后需要重建容器环境，单纯 restart 不会加载新环境变量：
+已有本地部署可以为两个容器指定同一份新配置，保留原文件：
 
 ```bash
-docker compose -f deploy/local/compose.yml up -d --no-deps --force-recreate backend web
+node deploy/models/local-model.mjs config .tmp/local-deploy/config.json \
+  .tmp/local-deploy/config.strata.json http://host.docker.internal:18088/v1
+
+SHUMING_LOCAL_CONFIG="$PWD/.tmp/local-deploy/config.strata.json" \
+  docker compose -f deploy/local/compose.yml up -d backend web
 ```
 
-若当前镜像还没有新代码，需要先按下方步骤构建后端和前端，再执行上述命令。
+也可以通过 `REMOTE_ENGINE_ENDPOINT`、`REMOTE_ENGINE_MODEL`、`REMOTE_ENGINE_API_KEY` 为两个容器覆盖模型连接信息。更新 Compose 环境或配置路径后，运行上述 `up` 命令应用变更。使用 DeepSeek 网页搜索时，在 `deploy/local/.env` 设置 `DEEPSEEK_SEARCH_API_KEY`，并启用 `web_search.enabled`。
 
 查询改写默认关闭；需要时配置 `rag.query_rewrite`，确认所填模型可用。
 

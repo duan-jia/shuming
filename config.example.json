@@ -25,23 +25,12 @@
     "daily_token_quota": 100000
   },
   "inference": {
-    "n_ctx": 2048,
-    "n_batch": 512,
-    "n_threads": 4,
-    "n_gpu_layers": -1,
-    "max_tokens": 512,
-    "temperature": 0.7,
-    "top_p": 0.9,
-    "top_k": 40,
-    "repeat_penalty": 1.1,
-    "repeat_last_n": 64,
     "system_prompt": "You are a helpful AI assistant for lab internal use."
   },
   "rag": {
     "storage_dir": "data/rag",
     "query_rewrite": {
       "enabled": false,
-      "model": "Qwen3.8-27B",
       "timeout_seconds": 10
     }
   },
@@ -59,9 +48,9 @@
   },
   "http_threads": 2,
   "remote_engine": {
-    "endpoint": "http://127.0.0.1:8010/v1",
-    "model": "Qwen3.8-27B",
-    "context_window_tokens": 8192,
+    "endpoint": "http://127.0.0.1:18088/v1",
+    "model": "qwen4-35b-a3b-ud-iq4_xs",
+    "context_window_tokens": 32768,
     "api_key": "local-no-auth",
     "supports_images": false
   },
@@ -91,7 +80,7 @@
     "timeout_seconds": 300,
     "max_tool_calls_per_turn": 4,
     "max_tool_result_bytes": 6000,
-    "max_output_tokens": 0
+    "max_output_tokens": 2048
   },
   "knowledge_fetch": {
     "pdf_directory": "data/pdfs",

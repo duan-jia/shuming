@@ -7,7 +7,7 @@
 > See the [release checklist](../../docs/open-source-readiness.md).
 
 
-> Default generation profile: [Qwen3.8-27B / RTX 3080](../models/README.md). This document describes the existing HTTPS/cloud deployment. No automatic model, container network or production-data migration is performed.
+> This guide covers HTTPS/cloud deployment. For local generation, see the [Strata profile](../models/README.md).
 
 The frontend extends the existing backend, MySQL and MCP deployment. Chat and
 PDF processing use a remote model; embeddings and retrieval run locally. Only

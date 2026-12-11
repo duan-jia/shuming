@@ -43,12 +43,7 @@ add_executable(fast-llm-reasoner
     src/security/tenant_isolator.cpp
     src/security/crypto_utils.cpp
     src/security/rate_limiter.cpp
-    src/inference/llm_engine.cpp
-    src/inference/reasoning_parser.cpp
-    src/inference/model_manager.cpp
     src/inference/remote_engine.cpp
-    src/inference/kv_cache_pool.cpp
-    src/inference/prefix_cache.cpp
     src/inference/batch_scheduler.cpp
     src/rag/chunker.cpp
     src/rag/embedder.cpp
