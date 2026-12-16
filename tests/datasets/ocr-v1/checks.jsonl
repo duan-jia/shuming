@@ -1,0 +1,5 @@
+{"id":"abstract-order","page":1,"contains":["Remote Direct Memory Access (RDMA) is a core technology for high-performance data center networks"]}
+{"id":"timeout","page":4,"contains":["Tsoft=RTTavg+2×RTTvar"]}
+{"id":"absolute-deviation","page":4,"contains":["RTTvar=(1-β)RTTvar+β|RTTsample-RTTavg|"]}
+{"id":"legend-label","page":6,"contains":["CONGA"]}
+{"id":"tail-values","page":6,"contains":["RDMACell(19.23)","ECMP(34.58)"]}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "inference/i_engine.h"
+#include "agent/paper_context.h"
 #include "services/tool_service.h"
 #include "security/rate_limiter.h"
 
@@ -23,7 +24,7 @@ public:
     AgentRuntime(IInferenceEngine& model, ToolService& tools, RateLimiter& limiter,
                  CallerContext caller, AgentOptions options, bool allow_knowledge, bool allow_web,
                  std::function<void(const nlohmann::json&)> on_event,
-                 std::function<long long()> remaining_quota);
+                 std::function<long long()> remaining_quota, PaperContext papers = {});
     bool is_loaded() const override { return model_.is_loaded(); }
     std::string model_name() const override { return model_.model_name(); }
     void stream_complete(const std::string& prompt, const InferParams& params,
@@ -36,6 +37,7 @@ private:
     RateLimiter& limiter_;
     CallerContext caller_;
     AgentOptions options_;
+    PaperContext papers_;
     bool allow_knowledge_;
     bool allow_web_;
     std::function<void(const nlohmann::json&)> on_event_;

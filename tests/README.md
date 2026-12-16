@@ -1,9 +1,10 @@
 # 评测与回归测试
 
-当前只使用 [recent-papers-v1](datasets/recent-papers-v1/README.md) v0.1.5：30 篇冻结论文、120 条 RAG 查询（100 原始题＋20 派生改写）、40 个 Agent 场景。旧菜谱和历史 RDMA 小集合已移除。
+Agent 和 RAG 使用 [recent-papers-v1](datasets/recent-papers-v1/README.md) v0.1.5：30 篇冻结论文、120 条 RAG 查询（100 原始题＋20 派生改写）、40 个 Agent 场景。旧菜谱和历史 RDMA 小集合已移除。
 
 | 维度 | 输入 | 评分 |
 | --- | --- | --- |
+| [OCR 解析](datasets/ocr-v1/README.md) | RDMACell 第 1、4、6 页 | 五项文本、公式和数值检查，支持离线回放 |
 | Agent 工具调用 | `datasets/recent-papers-v1/agent/tasks.jsonl` | 参数、工具权限、预算、依赖顺序、成功读取、逐次分页、图像页范围等机械检查；答案语义另审 |
 | RAG 文档检索 | `rag/queries.jsonl`、`rag/qrels.jsonl` | 已知正例召回；精确率上下界；满足标注完整条件时才给出精确 P/R |
 

@@ -79,7 +79,8 @@ chown -R "$LOCAL_UID:$LOCAL_GID" .tmp/local-runtime
         run('docker', 'run', '--rm', '-e', 'HTTP_PROXY', '-e', 'HTTPS_PROXY', '-v', f'{ROOT}:/src', '-w', '/src', '-e', f'LOCAL_UID={os.getuid()}', '-e', f'LOCAL_GID={os.getgid()}', args.builder_image, 'bash', '-c', build_script)
     reader_directory = ROOT / '.tmp/local-runtime/scripts'
     reader_directory.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / 'scripts/read_pdf.py', reader_directory / 'read_pdf.py')
+    for name in ('read_pdf.py', 'pdf_text.py', 'document_api.py'):
+        shutil.copy2(ROOT / 'scripts' / name, reader_directory / name)
     print('Ready: docker compose -f deploy/local/compose.yml up -d --build')
 
 

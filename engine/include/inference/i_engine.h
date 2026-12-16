@@ -16,6 +16,10 @@ struct ChatMessage {
     std::string tool_call_id;
     // Internal request boundary; never sent as a provider message field.
     std::string request_id;
+    // Only local references survive in the journal. Resolve them again for each request.
+    nlohmann::json attachments = nlohmann::json::array();
+    std::string document_prefix;
+    std::vector<std::string> file_ids;
 };
 
 struct ToolCall {
@@ -33,6 +37,7 @@ struct InferParams {
     std::string system_prompt;
     std::string session_id;
     std::vector<ChatMessage> history;
+    std::vector<std::string> file_ids;
     nlohmann::json tools = nlohmann::json::array();
     nlohmann::json tool_messages = nlohmann::json::array();
     std::function<bool()> should_stop;
@@ -70,6 +75,7 @@ public:
         std::function<void(const InferResult&)> on_done = nullptr) = 0;
 
     virtual bool supports_tools() const { return false; }
+    virtual bool supports_files() const { return false; }
     virtual bool supports_images() const { return false; }
     virtual int estimate_input_tokens(const std::string& prompt, const InferParams& params) {
         int tokens = count_tokens(prompt) + count_tokens(params.system_prompt) + 8;
