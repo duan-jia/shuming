@@ -69,7 +69,7 @@ def main():
         build_script = r'''
 set -eu
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF
-cmake --build build --target fast-llm-reasoner fast-llm-cli --parallel 2
+cmake --build build --target fast-llm-reasoner --parallel 2
 mkdir -p .tmp/local-runtime/bin .tmp/local-runtime/lib .tmp/local-runtime/certs
 cp build/bin/fast-llm-reasoner .tmp/local-runtime/bin/
 ldd build/bin/fast-llm-reasoner | awk '{ for (i=1; i<=NF; i++) if ($i ~ /^\//) { print $i; break } }' | sort -u | xargs -r -I '{}' cp -L '{}' .tmp/local-runtime/lib/

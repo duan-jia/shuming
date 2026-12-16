@@ -35,7 +35,7 @@ bool apply_cli_args(int argc, char* argv[], AppOptions& options, std::string& co
             options.port = std::atoi(argv[++i]);
         } else if (arg == "--model") {
             std::cerr << "fast-llm-reasoner uses remote_engine for generation. "
-                         "Use fast-llm-cli --model for embedded generation.\n";
+                         "Configure an OpenAI-compatible generation service in remote_engine.\n";
             return false;
         } else if (arg == "--embedding-model" && i + 1 < argc) {
             options.embedding_model_path = argv[++i];

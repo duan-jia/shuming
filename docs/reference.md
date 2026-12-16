@@ -24,7 +24,7 @@ shuming/
 │   │   ├── persistence/        # MySQL 池, Token 配额
 │   │   ├── auth/               # JWT
 │   │   ├── security/           # RBAC, 限流, 审计, 密码哈希
-│   │   ├── inference/          # llama.cpp 封装, KV Cache, 调度器
+│   │   ├── inference/          # 生成服务 API 适配、请求队列
 │   │   ├── rag/                # 分块, 嵌入, FAISS, BM25, 文档存储
 │   │   └── service/            # ConfigManager
 │   └── src/                    # 实现文件

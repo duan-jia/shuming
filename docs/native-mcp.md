@@ -151,7 +151,7 @@ DeepSeek 出站连接由 cpp-httplib 管理，不自动进入 muduo 的 epoll。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF
-cmake --build build --target fast-llm-reasoner fast-llm-cli native-mcp-test-server knowledge-search-service-test -j2
+cmake --build build --target fast-llm-reasoner native-mcp-test-server knowledge-search-service-test -j2
 ./build/bin/knowledge-search-service-test
 python3 tests/native_mcp_e2e.py --server-command build/bin/native-mcp-test-server -v
 ```

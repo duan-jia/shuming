@@ -25,17 +25,11 @@ struct ToolCall {
 };
 
 struct InferParams {
-    int n_ctx = 2048;
-    int n_batch = 512;
-    int n_threads = 4;
-    int n_gpu_layers = -1;
     int max_tokens = 512; // Remote requests omit the output limit when zero.
     int context_output_reserve = 0;
     float temperature = 0.7f;
     float top_p = 0.9f;
     int top_k = 40;
-    float repeat_penalty = 1.1f;
-    int repeat_last_n = 64;
     std::string system_prompt;
     std::string session_id;
     std::vector<ChatMessage> history;

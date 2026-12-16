@@ -9,7 +9,6 @@ This repository contains a local LLM + RAG question-answering platform. The C++1
 - `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF`: configure a CPU-only backend build.
 - `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86`: configure a CUDA build; adjust the architecture for the target GPU.
 - `cmake --build build --target fast-llm-reasoner -j$(nproc)`: build the server.
-- `cmake --build build --target fast-llm-cli -j$(nproc)`: build the CLI test tool used by RAG evaluation.
 - `./build/bin/fast-llm-reasoner --config config.json`: run the backend locally.
 - `cd web && npm install && npm run dev`: run the frontend on `localhost:3000`.
 - `cd web && npm run lint`: run frontend ESLint.
@@ -20,7 +19,7 @@ Follow the existing C++ style: 4-space indentation, `snake_case` file names, and
 
 ## Testing Guidelines
 
-Focused C++ tests are enabled by `FASTLLM_BUILD_TESTS` (see `engine/CMakeLists.txt`). Validate backend changes by building relevant targets and exercising endpoints or the CLI. Evaluation has two independent tracks: `python3 tests/agent_eval.py --predictions <normalized-traces.jsonl>` checks tool arguments, dependencies and evidence contracts; `python3 tests/rag_eval.py --base-url <backend> --document-map <import-map.json>` retrieves the current 100-query paper dataset. RAG uses `EMOS_EVAL_TOKEN` from the environment and supports offline `--predictions`. Incomplete relevance judgments produce precision bounds and known-positive recall, never fabricated exact P/R. The authoritative data is `tests/datasets/recent-papers-v1/`. See `tests/README.md` for datasets, limitations, and commands. Run metric regression with `python3 -m unittest discover -s tests -p 'test_evaluation.py'`.
+Focused C++ tests are enabled by `FASTLLM_BUILD_TESTS` (see `engine/CMakeLists.txt`). Validate backend changes by building relevant targets and exercising HTTP endpoints. Generation uses an independent OpenAI-compatible API service; llama.cpp is retained for BGE embeddings only. Evaluation has two independent tracks: `python3 tests/agent_eval.py --predictions <normalized-traces.jsonl>` checks tool arguments, dependencies and evidence contracts; `python3 tests/rag_eval.py --base-url <backend> --document-map <import-map.json>` retrieves the current paper-query dataset. RAG uses `EMOS_EVAL_TOKEN` from the environment and supports offline `--predictions`. Incomplete relevance judgments produce precision bounds and known-positive recall, never fabricated exact P/R. The authoritative data is `tests/datasets/recent-papers-v1/`. See `tests/README.md` for datasets, limitations, and commands. Run metric regression with `python3 -m unittest discover -s tests -p 'test_evaluation.py'`.
 
 ## Commit & Pull Request Guidelines
 

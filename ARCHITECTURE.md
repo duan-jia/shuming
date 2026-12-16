@@ -4,7 +4,17 @@
 
 `fast-llm-reasoner` 是面向实验室内部场景的本地 LLM + RAG 问答系统。核心目标不是做复杂的多租户 SaaS，而是为多个课题组提供可控的文档检索、对话问答、权限隔离和基础用量限制。
 
-系统当前采用单体后端架构：C++ 后端负责 HTTP API、认证鉴权、会话管理、RAG 检索、LLM 推理调度和 MySQL 持久化；Next.js 前端负责交互界面；MySQL 是主存储；FAISS 与 BM25 在后端进程内维护检索索引。
+系统当前采用模块化单体应用后端与独立生成服务：C++ 后端负责 HTTP API、认证鉴权、会话管理、RAG 检索、Agent 工具编排和 MySQL 持久化；Next.js 前端负责交互界面及论文处理入口。生成模型由 Strata 等独立服务加载，Shuming 通过 OpenAI 兼容 API 调用。MySQL 是主存储；BGE 嵌入、FAISS 与 BM25 检索在后端进程内运行，llama.cpp 仅用于加载和运行 BGE。
+
+```text
+浏览器 → Next.js / EMOS → C++ Shuming 后端 → 独立生成服务（Strata / Qwen）
+外部 Agent ── MCP ──────┘       ├─ BGE / llama.cpp + FAISS + BM25
+                              ├─ MySQL：用户、文档、消息与 Agent 轨迹
+                              └─ 文件：源 PDF、论文卡片与检索索引
+Next.js → Python 论文处理 ── API → 独立生成服务
+```
+
+生成服务可以与应用同机或跨主机运行，其模型权重、GPU 配置和生成 KV cache 由该服务管理。应用内保留 BGE 权重及嵌入计算，不再提供独立的本地生成 CLI。
 
 ## 2. 总体分层
 
@@ -25,7 +35,7 @@ agent       模型与工具调用循环、预算和停止控制
 mcp         对外 Streamable HTTP / JSON-RPC 工具适配
 persistence MySQL 访问层，封装 Repository 与事务
 rag         文档分块、查询重写、向量索引、BM25、权限过滤与召回
-inference   本地模型、远程模型、批处理调度与推理抽象
+inference   生成服务 API 适配、请求队列与推理接口
 security    JWT、RBAC、租户隔离、限流、审计日志
 server      HTTP server、router、SSE 连接管理
 app         AppContext 与 AppBootstrap，负责启动期依赖装配
@@ -80,7 +90,7 @@ tenant/group：本研究组成员可读、上传及删除（包括他人上传�
 汇总所有模型轮次用量，结算并保存已生成的 user/assistant 对话
 ```
 
-`agent.enabled=false` 或使用不支持工具的本地模型时，继续原有单次生成路径。
+`agent.enabled=false` 或生成服务不支持工具调用时，使用单次 API 生成路径。
 取消通过 `/api/chat/cancel` 或 SSE 断线触发；网络请求支持中断，RAG 在同步计算边界
 检查取消，不能保证立即打断本地嵌入计算。
 
@@ -138,9 +148,9 @@ RAG 只导入压缩后的 Markdown；标题、关键词、Summary、Key Takeaway
 当前系统依赖：
 
 - MySQL：主业务数据、会话、消息、文档元数据、计费记录。
-- 本地文件：源 PDF、压缩后的 Markdown/JSON、模型文件、配置文件。
+- 本地文件：源 PDF、压缩后的 Markdown/JSON、BGE 嵌入权重、配置文件。
 - 进程内索引：FAISS 与 BM25 索引文件位于 `rag.storage_dir`。
-- 本地/远程模型：优先本地 llama.cpp 推理，可配置远程模型 fallback。
+- 生成模型：统一调用独立服务的 OpenAI 兼容 API；应用不加载生成模型，也不提供内嵌生成 fallback。
 
 不建议在当前阶段引入 Redis。只有当出现跨进程高并发限流、异步任务队列、热点缓存或多实例部署需求时，再考虑 Redis。
 
@@ -172,6 +182,6 @@ WebSearchService（DeepSeek Search API）。REST 检索与 MCP 共用证据序�
 EventLoop，避免远程搜索占用网络事件线程；出站 HTTP 使用 cpp-httplib，和入站
 muduo I/O 分开。普通用户网页搜索权限、工具限流、上游并发和 Origin 白名单均可配置。
 
-进程内 Agent Runtime 复用工具边界。远程模型聊天默认运行“模型 → 工具 → 模型”循环，
-本地模型保留原有生成流程。旧网关保留兼容。详见 [原生 MCP](docs/native-mcp.md) 和
+进程内 Agent Runtime 复用工具边界，通过生成服务 API 运行“模型 → 工具 → 模型”循环，
+工具执行、权限检查和轨迹记录由应用负责。旧网关保留兼容。详见 [原生 MCP](docs/native-mcp.md) 和
 [Agent Runtime](docs/agent-runtime.md)。

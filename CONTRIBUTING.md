@@ -34,7 +34,7 @@ node --test tests/public_repository_policy.test.mjs
 
 # 后端构建；依赖、测试环境及完整目标见开发指南和 CI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DGGML_NATIVE=OFF
-cmake --build build --target fast-llm-reasoner fast-llm-cli --parallel 2
+cmake --build build --target fast-llm-reasoner --parallel 2
 
 # 兼容 MCP gateway
 npm ci --prefix mcp-gateway

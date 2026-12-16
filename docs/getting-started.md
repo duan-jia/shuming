@@ -87,7 +87,7 @@ cd web && npm ci && npm run dev
 # 访问 http://localhost:3000
 ```
 
-本地 GGUF 调试使用 `fast-llm-cli --model <path>`。
+生成模型由独立服务加载，Shuming 通过 `remote_engine` 调用其 OpenAI 兼容 API。
 
 前端 API 代理默认指向 `127.0.0.1:9006`，因此上述示例显式使用 `--port 9006`。
 配置文件默认端口为 8080。跨主机或 Docker 部署时，在构建前设置 `BACKEND_API_BASE`，
@@ -183,7 +183,7 @@ git remote set-url origin https://github.com/duan-jia/shuming.git
 后端（已配置 CPU/GPU 构建目录）：
 
 ```bash
-cmake --build build --target knowledge-search-service-test fast-llm-reasoner fast-llm-cli --parallel 2
+cmake --build build --target knowledge-search-service-test fast-llm-reasoner --parallel 2
 ./build/bin/knowledge-search-service-test
 ```
 

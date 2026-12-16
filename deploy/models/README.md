@@ -4,7 +4,7 @@
 
 Shuming 通过 Strata 的 OpenAI 兼容接口生成答案和论文卡片。Strata 单独加载 Qwen4-35B-A3B，Shuming 的知识库继续使用 BGE-small-zh-v1.5。
 
-原生启动网页后端时，通过 `--embedding-model` 加载 BGE。需要直接运行本地 GGUF 时，用独立的 `fast-llm-cli --model <path>`。
+原生启动网页后端时，通过 `--embedding-model` 加载 BGE。Shuming 不直接加载生成模型；生成模型的启动、量化和 GPU 配置由独立推理服务管理。llama.cpp 仅用于应用内的 BGE 嵌入。
 
 ## 启动与检查
 
