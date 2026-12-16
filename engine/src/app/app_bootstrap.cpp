@@ -4,8 +4,8 @@
 #include <mysql/mysql.h>
 #include <spdlog/spdlog.h>
 
-#include "inference/llm_engine.h"
 #include "inference/remote_engine.h"
+#include "rag/embedder.h"
 #include "security/crypto_utils.h"
 
 namespace fastllm {
@@ -91,22 +91,24 @@ bool AppBootstrap::initialize(AppContext& ctx, const ConfigManager& config, cons
     ctx.session_repository = std::make_unique<SessionRepository>(*ctx.mysql_pool);
     ctx.session_service = std::make_unique<SessionService>(*ctx.session_repository, ctx.agent_repository.get());
 
-    ctx.model_mgr = std::make_unique<ModelManager>();
     ctx.rag = std::make_unique<RagService>();
     ctx.rag->set_storage_dir(ctx.rag_dir);
     ctx.rag->set_mysql_pool(ctx.mysql_pool.get());
     // OpenAI-compatible generation can run on this host, independently of the backend.
+    const std::string local_endpoint = "http://127.0.0.1:18088/v1";
+    const std::string local_model = "qwen4-35b-a3b-ud-iq4_xs";
     auto generation_endpoint = config.get_env_str("remote_engine.endpoint", "REMOTE_ENGINE_ENDPOINT");
-    if (generation_endpoint.empty()) generation_endpoint = "http://127.0.0.1:8010/v1";
+    if (generation_endpoint.empty()) generation_endpoint = local_endpoint;
     auto generation_model = config.get_env_str("remote_engine.model", "REMOTE_ENGINE_MODEL");
-    if (generation_model.empty()) generation_model = "Qwen3.8-27B";
+    if (generation_model.empty()) generation_model = local_model;
     auto generation_key = config.get_env_str("remote_engine.api_key", "REMOTE_ENGINE_API_KEY");
     if (generation_key.empty()) generation_key = config.get_env_str("remote_engine.api_key", "DEEPSEEK_API_KEY");
+    auto rewrite_model = config.get_str("rag.query_rewrite.model");
+    if (rewrite_model.empty()) rewrite_model = generation_model;
     ctx.rag->set_query_rewriter(std::make_unique<QueryRewriter>(
         config.get_bool("rag.query_rewrite.enabled", true),
         generation_endpoint,
-        config.get_str("rag.query_rewrite.model",
-            generation_model),
+        rewrite_model,
         generation_key,
         config.get_int("rag.query_rewrite.timeout_seconds", 10)
     ));
@@ -114,29 +116,14 @@ bool AppBootstrap::initialize(AppContext& ctx, const ConfigManager& config, cons
     ctx.knowledge_search_service = std::make_unique<KnowledgeSearchService>(
         *ctx.knowledge_search_backend);
 
-    if (!options.model_path.empty()) {
-        spdlog::info("Loading main model: {}", options.model_path);
-        InferParams params;
-        params.n_ctx = config.get_int("inference.n_ctx", 2048);
-        params.n_batch = config.get_int("inference.n_batch", 512);
-        params.n_threads = config.get_int("inference.n_threads", 4);
-        params.n_gpu_layers = config.get_int("inference.n_gpu_layers", -1);
-        params.system_prompt = ctx.system_prompt;
-        if (!ctx.model_mgr->load_model("default", options.model_path, params)) {
-            spdlog::error("Failed to load model, chat will not work");
-        }
-    } else {
-        spdlog::info("No embedded model specified; generation uses the configured external API");
-    }
-
-    auto remote = std::make_unique<RemoteEngine>(
+    ctx.generation_engine = std::make_unique<RemoteEngine>(
         generation_endpoint,
         generation_model,
         generation_key,
-        config.get_int("remote_engine.context_window_tokens", 8192),
+        config.get_int("remote_engine.context_window_tokens",
+            generation_endpoint == local_endpoint && generation_model == local_model ? 32768 : 8192),
         config.get_bool("remote_engine.supports_images", false)
     );
-    ctx.model_mgr->add_engine("remote", std::move(remote));
 
     if (!options.embedding_model_path.empty()) {
         spdlog::info("Loading embedding model: {}", options.embedding_model_path);
@@ -146,19 +133,6 @@ bool AppBootstrap::initialize(AppContext& ctx, const ConfigManager& config, cons
             spdlog::info("Embedding model loaded, RAG ready");
         } else {
             spdlog::warn("Failed to load embedding model, RAG disabled");
-        }
-    } else {
-        auto* engine = ctx.model_mgr->get_engine("");
-        auto* llm = dynamic_cast<LlmEngine*>(engine);
-        if (llm && llm->is_loaded()) {
-            spdlog::info("Using main model for embeddings (shared)");
-            auto embedder = std::make_unique<LlamaEmbedder>();
-            if (embedder->init_from_model(llm->get_llama_model())) {
-                ctx.rag->set_embedder(std::move(embedder));
-                spdlog::info("RAG ready (using shared model for embeddings)");
-            } else {
-                spdlog::warn("Failed to init embedder from shared model, RAG disabled");
-            }
         }
     }
 

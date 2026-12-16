@@ -27,7 +27,6 @@ public:
     ~LlamaEmbedder() override;
 
     bool load_model(const std::string& model_path) override;
-    bool init_from_model(llama_model* shared_model);
     std::vector<float> embed(const std::string& text) override;
     size_t embedding_dim() const override { return dim_; }
     bool is_loaded() const override { return model_ != nullptr; }
@@ -38,7 +37,6 @@ private:
     llama_context* ctx_ = nullptr;
     const llama_vocab* vocab_ = nullptr;
     size_t dim_ = 0;
-    bool owning_model_ = true;
     mutable std::mutex mutex_;
 };
 

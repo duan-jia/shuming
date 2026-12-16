@@ -5,7 +5,7 @@
 
 #include "auth/jwt_handler.h"
 #include "inference/batch_scheduler.h"
-#include "inference/model_manager.h"
+#include "inference/i_engine.h"
 #include "persistence/billing_service.h"
 #include "persistence/document_repository.h"
 #include "persistence/message_repository.h"
@@ -32,7 +32,7 @@ struct AppContext {
 
     std::unique_ptr<MysqlPool> mysql_pool;
     std::unique_ptr<JwtHandler> jwt;
-    std::unique_ptr<ModelManager> model_mgr;
+    std::unique_ptr<IInferenceEngine> generation_engine;
     std::unique_ptr<RagService> rag;
     std::unique_ptr<RagKnowledgeSearchBackend> knowledge_search_backend;
     std::unique_ptr<KnowledgeSearchService> knowledge_search_service;

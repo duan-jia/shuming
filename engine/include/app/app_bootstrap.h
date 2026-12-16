@@ -9,7 +9,6 @@ namespace fastllm {
 
 struct AppOptions {
     int port = 0;
-    std::string model_path;
     std::string embedding_model_path;
     std::string static_dir;
     std::string rag_dir;

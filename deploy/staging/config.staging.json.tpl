@@ -25,16 +25,10 @@
     "daily_token_quota": 100000
   },
   "inference": {
-    "n_ctx": 1024,
-    "n_batch": 128,
-    "n_threads": 2,
-    "n_gpu_layers": 0,
     "max_tokens": 256,
     "temperature": 0.7,
     "top_p": 0.9,
     "top_k": 40,
-    "repeat_penalty": 1.1,
-    "repeat_last_n": 64,
     "system_prompt": "Staging RAG verification service."
   },
   "rag": {

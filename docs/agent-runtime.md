@@ -130,7 +130,7 @@ assistant 历史中回传。旧消息没有 reasoning 时使用空字段，不�
 ## 验证
 
 ```bash
-cmake --build build --target fast-llm-reasoner fast-llm-cli native-mcp-test-server -j2
+cmake --build build --target fast-llm-reasoner native-mcp-test-server -j2
 python3 tests/agent_runtime_e2e.py --server-command build/bin/native-mcp-test-server -v
 ```
 

@@ -77,13 +77,13 @@ QueryRewriteResult QueryRewriter::rewrite(const std::string& query) const {
     result.original_query = query;
     result.search_query = query;
 
-    if (!enabled_ || api_key_.empty() || endpoint_.empty() || query.empty()) {
+    if (!enabled_ || api_key_.empty() || endpoint_.empty() || model_.empty() || query.empty()) {
         return result;
     }
 
     try {
         nlohmann::json body;
-        body["model"] = model_.empty() ? "Qwen3.8-27B" : model_;
+        body["model"] = model_;
         body["temperature"] = 0;
         body["response_format"] = {{"type", "json_object"}};
         body["messages"] = nlohmann::json::array({

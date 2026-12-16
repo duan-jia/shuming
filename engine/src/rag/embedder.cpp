@@ -11,7 +11,7 @@ LlamaEmbedder::LlamaEmbedder() = default;
 
 LlamaEmbedder::~LlamaEmbedder() {
     if (ctx_) { llama_free(ctx_); ctx_ = nullptr; }
-    if (model_ && owning_model_) { llama_model_free(model_); model_ = nullptr; }
+    if (model_) { llama_model_free(model_); model_ = nullptr; }
 }
 
 bool LlamaEmbedder::load_model(const std::string& model_path) {
@@ -30,19 +30,6 @@ bool LlamaEmbedder::load_model(const std::string& model_path) {
     return create_context();
 }
 
-bool LlamaEmbedder::init_from_model(llama_model* shared_model) {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    if (!shared_model) {
-        spdlog::error("init_from_model: null model");
-        return false;
-    }
-    model_ = shared_model;
-    owning_model_ = false;
-    vocab_ = llama_model_get_vocab(model_);
-    return create_context();
-}
-
 bool LlamaEmbedder::create_context() {
     auto cparams = llama_context_default_params();
     cparams.n_ctx = 512;
@@ -53,9 +40,7 @@ bool LlamaEmbedder::create_context() {
     ctx_ = llama_init_from_model(model_, cparams);
     if (!ctx_) {
         spdlog::error("Failed to create embedding context");
-        if (owning_model_) {
-            llama_model_free(model_);
-        }
+        llama_model_free(model_);
         model_ = nullptr;
         return false;
     }

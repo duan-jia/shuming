@@ -26,15 +26,17 @@ using namespace fastllm;
 
 namespace {
 
-void apply_cli_args(int argc, char* argv[], AppOptions& options, std::string& config_path) {
+bool apply_cli_args(int argc, char* argv[], AppOptions& options, std::string& config_path) {
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--config" && i + 1 < argc) {
             config_path = argv[++i];
         } else if (arg == "--port" && i + 1 < argc) {
             options.port = std::atoi(argv[++i]);
-        } else if (arg == "--model" && i + 1 < argc) {
-            options.model_path = argv[++i];
+        } else if (arg == "--model") {
+            std::cerr << "fast-llm-reasoner uses remote_engine for generation. "
+                         "Configure an OpenAI-compatible generation service in remote_engine.\n";
+            return false;
         } else if (arg == "--embedding-model" && i + 1 < argc) {
             options.embedding_model_path = argv[++i];
         } else if (arg == "--static" && i + 1 < argc) {
@@ -43,6 +45,7 @@ void apply_cli_args(int argc, char* argv[], AppOptions& options, std::string& co
             options.rag_dir = argv[++i];
         }
     }
+    return true;
 }
 
 void register_health_route(HttpServer& server, AppContext& ctx) {
@@ -51,7 +54,7 @@ void register_health_route(HttpServer& server, AppContext& ctx) {
         j["status"] = "ok";
         j["service"] = "fast-llm-reasoner";
         j["mysql"] = "connected";
-        j["model_loaded"] = ctx.model_mgr->get_engine("") != nullptr;
+        j["model_loaded"] = ctx.generation_engine != nullptr;
         resp.json(j.dump());
     });
 }
@@ -63,7 +66,7 @@ int main(int argc, char* argv[]) {
 
     std::string config_path = "config.json";
     AppOptions options;
-    apply_cli_args(argc, argv, options, config_path);
+    if (!apply_cli_args(argc, argv, options, config_path)) return 1;
 
     ConfigManager config;
     if (!config.load(config_path)) {

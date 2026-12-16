@@ -40,11 +40,13 @@ def main():
         config['server']['port'] = 9006
         config['jwt']['secret'] = secrets.token_urlsafe(48)
         config['admin']['default_password'] = admin_password
-        config['inference']['n_gpu_layers'] = 0
         config['rag']['storage_dir'] = '/app/data/rag'
         config['rag']['query_rewrite']['enabled'] = False
+        config['remote_engine']['endpoint'] = config['remote_engine']['endpoint'].replace(
+            '127.0.0.1', 'host.docker.internal', 1
+        )
         config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n')
-        env_path.write_text(f'MYSQL_ROOT_PASSWORD={root_password}\nMYSQL_PASSWORD={mysql_password}\nHOST_UID={os.getuid()}\nHOST_GID={os.getgid()}\nWEB_PORT=3001\nBACKEND_PORT=9006\n# Shared DeepSeek key for chat, search and PDF processing.\nDEEPSEEK_API_KEY=\n')
+        env_path.write_text(f'MYSQL_ROOT_PASSWORD={root_password}\nMYSQL_PASSWORD={mysql_password}\nHOST_UID={os.getuid()}\nHOST_GID={os.getgid()}\nWEB_PORT=3001\nBACKEND_PORT=9006\n# Optional DeepSeek web search credential.\nDEEPSEEK_SEARCH_API_KEY=\n')
         print('Created local credentials. Admin password is in .tmp/local-deploy/config.json.')
     elif not env_path.exists() or not config_path.exists():
         raise SystemExit('Local .env and config.json must both exist. Restore the missing file before continuing.')
@@ -67,7 +69,7 @@ def main():
         build_script = r'''
 set -eu
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF
-cmake --build build --target fast-llm-reasoner fast-llm-cli --parallel 2
+cmake --build build --target fast-llm-reasoner --parallel 2
 mkdir -p .tmp/local-runtime/bin .tmp/local-runtime/lib .tmp/local-runtime/certs
 cp build/bin/fast-llm-reasoner .tmp/local-runtime/bin/
 ldd build/bin/fast-llm-reasoner | awk '{ for (i=1; i<=NF; i++) if ($i ~ /^\//) { print $i; break } }' | sort -u | xargs -r -I '{}' cp -L '{}' .tmp/local-runtime/lib/

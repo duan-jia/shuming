@@ -6,7 +6,7 @@
 
 ## 快速开始
 
-默认生成模型部署见[Qwen3.8-27B / RTX 3080](../deploy/models/README.md)。旧服务器方案见[服务器部署指南](../deploy/server/README.md)。
+本地生成模型部署见[Strata / Qwen4-35B-A3B](../deploy/models/README.md)。旧服务器方案见[服务器部署指南](../deploy/server/README.md)。
 
 ### 1. 获取源码与安装依赖
 
@@ -30,11 +30,11 @@ sudo apt install -y nvidia-cuda-toolkit
 
 ### 2. 准备嵌入模型与生成服务
 
-检索仍使用BGE-small-zh-v1.5 GGUF（512维），放入models/，不进Git。生成服务默认采用独立进程的Qwen3.8-27B，参考[部署配置](../deploy/models/README.md)。不要把27B主模型作为BGE嵌入替代，也不要把它直接传给本仓库旧内嵌模型路径。
+检索使用 BGE-small-zh-v1.5 GGUF（512 维），放入 `models/`。生成模型在 Strata 中运行，安装与接入见[部署配置](../deploy/models/README.md)。
 
 ```bash
 mkdir -p models
-# BGE来源（不是27B生成模型）：
+# BGE 嵌入模型来源
 # https://huggingface.co/CompendiumLabs/bge-small-zh-v1.5-gguf
 # 文件：bge-small-zh-v1.5-q4_k_m.gguf
 ```
@@ -77,8 +77,7 @@ cmake --build build --target fast-llm-reasoner --parallel 2
 ./build/bin/fast-llm-reasoner --port 9006 \
   --embedding-model models/bge-small-zh-v1.5-q4_k_m.gguf
 
-# 兼容旧内嵌GGUF路径时，可另行使用 --model；它不是默认27B服务。
-# 不要求为外部模型给本后端启用CUDA；BGE可使用CPU构建。
+# 生成服务独立运行，BGE 可使用 CPU 构建。
 
 # 自定义配置文件
 ./build/bin/fast-llm-reasoner --config /path/to/other-config.json
@@ -88,7 +87,9 @@ cd web && npm ci && npm run dev
 # 访问 http://localhost:3000
 ```
 
-前端 API 代理默认指向 `127.0.0.1:9006`，因此上述示例显式使用 `--port 9006`；
+生成模型由独立服务加载，Shuming 通过 `remote_engine` 调用其 OpenAI 兼容 API。
+
+前端 API 代理默认指向 `127.0.0.1:9006`，因此上述示例显式使用 `--port 9006`。
 配置文件默认端口为 8080。跨主机或 Docker 部署时，在构建前设置 `BACKEND_API_BASE`，
 并在运行时设置相同值，以同时配置通用 API 代理和服务端文档路由。
 
@@ -182,7 +183,7 @@ git remote set-url origin https://github.com/duan-jia/shuming.git
 后端（已配置 CPU/GPU 构建目录）：
 
 ```bash
-cmake --build build --target knowledge-search-service-test fast-llm-reasoner fast-llm-cli --parallel 2
+cmake --build build --target knowledge-search-service-test fast-llm-reasoner --parallel 2
 ./build/bin/knowledge-search-service-test
 ```
 

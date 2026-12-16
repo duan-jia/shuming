@@ -152,9 +152,6 @@ jobs:
           MYSQL_TEST_PASSWORD: mysql-test-only
         run: python3 tests/agent_history_e2e.py
 
-      - name: Build backend CLI
-        run: cmake --build build --target fast-llm-cli --parallel 2
-
       - name: Report compiler cache
         if: always()
         run: ccache --show-stats
