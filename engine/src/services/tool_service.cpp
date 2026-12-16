@@ -83,8 +83,9 @@ nlohmann::json ToolService::download_reference(int id, const CallerContext& call
     return documents_.download_reference(id, caller);
 }
 
-nlohmann::json ToolService::pdf_attachment(int id, const CallerContext& caller) {
-    return documents_.attachment(id, caller);
+nlohmann::json ToolService::pdf_attachment(int id, const CallerContext& caller,
+    const std::string& mode, const std::string& expected_sha, bool cache_only) {
+    return documents_.attachment(id, caller, mode, expected_sha, cache_only);
 }
 
 nlohmann::json ToolService::knowledge_result(const SearchKnowledgeResult& result) {

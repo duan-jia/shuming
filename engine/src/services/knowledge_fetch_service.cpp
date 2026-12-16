@@ -128,7 +128,8 @@ Json KnowledgeFetchService::read_pdf(int fd, const Json& args, std::function<boo
     } child{pid};
     close(write_end.fd); write_end.fd = -1;
     fcntl(read_end.fd, F_SETFL, O_NONBLOCK);
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(options_.timeout_seconds);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(
+        args.value("mode", "local") == "local" ? options_.timeout_seconds : 100);
     std::string output;
     bool eof = false;
     int status = 0;
@@ -162,7 +163,8 @@ Json KnowledgeFetchService::download_reference(int id, const CallerContext& call
     } catch (const std::exception&) { return nullptr; }
 }
 
-Json KnowledgeFetchService::attachment(int id, const CallerContext& caller) {
+Json KnowledgeFetchService::attachment(int id, const CallerContext& caller,
+    const std::string& mode, const std::string& expected_sha, bool cache_only) {
     DocumentDetails document;
     if (id < 1 || caller.tenant_id < 1 || !lookup_(id, caller.tenant_id, document)
         || (caller.public_only && document.visibility != "public"))
@@ -174,8 +176,15 @@ Json KnowledgeFetchService::attachment(int id, const CallerContext& caller) {
     const auto directory = options_.text_cache_directory.empty()
         ? (std::filesystem::path(options_.pdf_directory).parent_path() / "processed" / "pdf-text").string()
         : options_.text_cache_directory;
-    auto result = read_pdf(file.fd, {{"representation", "attachment"}, {"cache_directory", directory}}, nullptr);
-    if (result.contains("error") || !result.contains("content") || result.value("text_chars", 0) == 0)
+    auto result = read_pdf(file.fd, {{"representation", "attachment"}, {"cache_directory", directory},
+        {"mode", cache_only ? "ocr_cached" : mode}, {"tenant", caller.tenant_id}, {"user", caller.principal_id},
+        {"expected_sha", expected_sha}}, nullptr);
+    if (cache_only && result.value("cache_miss", false)) return result;
+    if (mode != "local" && result.contains("error"))
+        throw std::runtime_error(result.at("error").get<std::string>());
+    if (mode == "files") {
+        if (result.value("file_id", "").empty()) throw std::runtime_error("File upload failed");
+    } else if (result.contains("error") || !result.contains("content") || result.value("text_chars", 0) == 0)
         throw std::runtime_error("PDF has no usable text; scanned PDFs require OCR");
     result["doc_id"] = id;
     result["filename"] = document.source_filename;

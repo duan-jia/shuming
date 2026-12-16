@@ -210,6 +210,7 @@ export default function Home() {
   const composerInputRef = useRef<HTMLTextAreaElement>(null);
   const attachmentController = useRef<AbortController | null>(null);
   const [attachments, setAttachments] = useState<SourceFile[]>([]);
+  const [attachmentMode, setAttachmentMode] = useState<"local" | "files" | "ocr">("local");
   const [attaching, setAttaching] = useState(false);
   const [attachmentError, setAttachmentError] = useState("");
   const libraryDocuments = documents.filter(document => activeLibrary === "all" || document.visibility === activeLibrary);
@@ -523,7 +524,11 @@ export default function Home() {
       if (!ready.ok) throw new Error(data.error || "无法提取 PDF 正文。扫描件需要先进行 OCR。");
       const files = normalizeSourceFiles([data]);
       if (!files.length) throw new Error("无法读取 PDF 附件。");
-      if (!controller.signal.aborted) setAttachments(previous => normalizeSourceFiles([...previous, ...files]).slice(0, 4));
+      if (controller.signal.aborted) return;
+      const mode = data.chat_mode === "files" ? "files" : data.chat_mode === "ocr" ? "ocr" : "local";
+      if (attachments.length && mode !== attachmentMode) throw new Error("模型配置已变化，请移除附件后重新添加。");
+      setAttachmentMode(mode);
+      setAttachments(previous => normalizeSourceFiles([...previous, ...files]).slice(0, 4));
     } catch (error) {
       if (!controller.signal.aborted) setAttachmentError(error instanceof Error ? error.message : "PDF 附件处理失败。");
     } finally {
@@ -531,15 +536,19 @@ export default function Home() {
     }
   };
 
-  const downloadDocument = useCallback(async (document: DocumentItem, format: "pdf" | "md") => {
+  const [fullTextDownloadId, setFullTextDownloadId] = useState<number | null>(null);
+  const downloadDocument = useCallback(async (document: DocumentItem, format: "pdf" | "md" | "full") => {
+    if (format === "full") setFullTextDownloadId(document.id);
     try {
-      await downloadDocumentFile(document.id, format === "pdf"
+      await downloadDocumentFile(document.id, format !== "md"
         ? document.source_filename || `document-${document.id}.pdf` : document.filename, format, token);
     } catch (error) {
       setUploadNotice({
         type: "error",
         message: error instanceof Error ? error.message : "下载失败。",
       });
+    } finally {
+      if (format === "full") setFullTextDownloadId(null);
     }
   }, [token]);
 
@@ -683,7 +692,11 @@ export default function Home() {
           Authorization: `Bearer ${token}`,
           "X-Request-Id": requestId,
         },
-        body: JSON.stringify({ message: userMsg.content, session_id: sid, attachments: sentAttachments.map(file => file.doc_id) }),
+        body: JSON.stringify({
+          message: userMsg.content, session_id: sid,
+          attachments: sentAttachments.map(file => file.doc_id),
+          ...(sentAttachments.length ? { attachment_mode: attachmentMode } : {}),
+        }),
         signal: controller.signal,
       });
 
@@ -809,7 +822,7 @@ export default function Home() {
         setGenerating((prev) => ({ ...prev, [sid]: false }));
       }
     }
-  }, [input, token, activeSession, fetchSessions, attachments, attaching]);
+  }, [input, token, activeSession, fetchSessions, attachments, attaching, attachmentMode]);
 
   const stopGeneration = useCallback(async () => {
     const controller = requests.current.get(activeSession);
@@ -1091,8 +1104,14 @@ export default function Home() {
                           {doc.status === "pending" && userRole === "admin" && (
                             <button className="rounded-md border border-emerald-400/20 px-3 py-2 text-emerald-300" onClick={() => void approveDocument(doc)}>审核通过</button>
                           )}
-                          {doc.has_pdf && <button className="rounded-md border border-line px-3 py-2 text-neutral-300 transition hover:bg-white/5 hover:text-foreground" onClick={() => void downloadDocument(doc, "pdf")}>下载 PDF</button>}
-                          <button className="rounded-md px-2 py-2 text-neutral-400 transition hover:bg-white/5 hover:text-foreground" onClick={() => void downloadDocument(doc, "md")}>下载 MD</button>
+                          {doc.has_pdf && <button className="rounded-md border border-line px-3 py-2 text-neutral-300 transition hover:bg-white/5 hover:text-foreground" onClick={() => void downloadDocument(doc, "pdf")}>原始 PDF</button>}
+                          {doc.has_pdf && <button
+                            className="rounded-md px-2 py-2 text-neutral-300 transition hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+                            title="下载本地提取的逐页正文，不上传至外部服务"
+                            disabled={fullTextDownloadId !== null}
+                            onClick={() => void downloadDocument(doc, "full")}
+                          >{fullTextDownloadId === doc.id ? "提取中…" : "全文 MD"}</button>}
+                          <button className="rounded-md px-2 py-2 text-neutral-300 transition hover:bg-white/5 hover:text-foreground" onClick={() => void downloadDocument(doc, "md")}>{doc.has_pdf ? "摘要 MD" : "下载 MD"}</button>
                           <button type="button" data-document-more aria-expanded={expandedDocument === doc.id} aria-controls={`document-info-${doc.id}`} onClick={() => setExpandedDocument(expandedDocument === doc.id ? null : doc.id)} className="rounded-md px-2 py-2 text-neutral-500 transition hover:bg-white/5 hover:text-foreground">
                             更多 <span aria-hidden="true">{expandedDocument === doc.id ? "⌃" : "⌄"}</span>
                           </button>
@@ -1133,6 +1152,9 @@ export default function Home() {
                 </div>)}
                 {attaching && <p role="status" className="composer-upload-status">正在上传并准备 PDF 正文…</p>}
               </div>}
+              {attachments.length > 0 && attachmentMode === "ocr" && (
+                <p className="mb-2 text-xs text-neutral-400">发送时将使用 OCR 全文。没有缓存时会上传原始 PDF 至 DeepSeek 识别，可能产生费用。</p>
+              )}
               {attachmentError && <p role="alert" className="composer-error">{attachmentError}</p>}
               <div className="composer-row">
                 <input ref={chatPdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadChatPdf} />

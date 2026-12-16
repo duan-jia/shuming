@@ -102,7 +102,7 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache "${options[@]}"
 
       - name: Build focused test
-        run: cmake --build build --target knowledge-search-service-test mysql-pool-test native-mcp-test-server auth-security-test auth-service-test document-access-test rag-metadata-test user-quota-test conversation-history-test agent-journal-test --parallel 2
+        run: cmake --build build --target knowledge-search-service-test mysql-pool-test native-mcp-test-server auth-security-test auth-service-test document-access-test rag-metadata-test user-quota-test conversation-history-test file-request-test agent-journal-test --parallel 2
 
       - name: Run focused backend tests
         env:
@@ -117,6 +117,7 @@ jobs:
           ./build/bin/rag-metadata-test
           ./build/bin/user-quota-test
           ./build/bin/conversation-history-test
+          ./build/bin/file-request-test
           ./build/bin/agent-journal-test
 
       - name: Set up Node.js for MCP interoperability
@@ -231,6 +232,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_paper_card.py'
           python3 -m unittest discover -s tests -p 'test_pdf_model_request.py'
           python3 -m unittest discover -s tests -p 'test_pdf_text.py'
+          python3 -m unittest discover -s tests -p 'test_document_api.py'
           python3 -m unittest discover -s tests -p 'test_paper_import_guard.py'
       - name: Run deployment tests
         run: python3 -m unittest discover -s tests -p 'test_*deploy*.py'

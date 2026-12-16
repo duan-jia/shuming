@@ -112,6 +112,7 @@ void BatchScheduler::process_request(std::shared_ptr<InferRequest> req) {
     params.deadline = req->deadline;
     params.system_prompt = req->system_prompt;
     params.history = req->history;
+    params.file_ids = req->file_ids;
     params.max_tokens = req->max_tokens;
     params.temperature = req->temperature;
     params.top_p = req->top_p;

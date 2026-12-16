@@ -10,7 +10,7 @@ RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/web
 COPY --chown=node:node .artifacts/web/ ./
-COPY scripts/pdf_to_markdown.py scripts/pdf_text.py scripts/paper_card.py /app/scripts/
+COPY scripts/pdf_to_markdown.py scripts/pdf_text.py scripts/document_api.py scripts/paper_card.py /app/scripts/
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 \
     PROJECT_ROOT=/app PDF_PROCESSOR_PYTHON=/opt/pdf-python/bin/python3 \
     PDF_SOURCE_DIR=/data/pdfs PDF_PROCESSED_DIR=/data/processed \

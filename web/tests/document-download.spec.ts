@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { GET } from "../src/app/api/documents/[id]/download/[format]/route.ts";
+import { GET, POST } from "../src/app/api/documents/[id]/download/[format]/route.ts";
 
 const storage = "00000000-0000-0000-0000-000000000001--Paper.pdf";
 const summary = "# Paper\n\n## Problem and Context\n\nProblem.\n\n## Core Idea and Approach\n\nMethod.\n\n## Key Takeaways\n\n- Finding.\n\n## Scope and Limitations\n\nScope.\n";
@@ -86,4 +86,66 @@ test("MD download selects summaries and preserves document authorization", async
     else process.env.PDF_PROCESSED_DIR = previous;
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("OCR downloads read the user's cache and only generate on confirmed POST", async (t) => {
+  const params = Promise.resolve({ id: "42", format: "ocr" });
+  const url = "http://localhost/api/documents/42/download/ocr";
+  const headers = { authorization: "Bearer fixture" };
+  const text = "[PDF page 1]\n全文";
+  let action = "read";
+  let reply = Response.json({}, { status: 409 });
+  const backend = t.mock.method(globalThis, "fetch", async (endpoint, init) => {
+    assert.match(String(endpoint), /\/api\/chat\/attachments$/);
+    assert.equal(new Headers(init.headers).get("authorization"), headers.authorization);
+    assert.deepEqual(JSON.parse(init.body), { doc_id: 42, ocr_action: action });
+    return reply;
+  });
+  assert.equal((await GET(new Request(url), { params })).status, 401);
+  assert.equal((await POST(new Request(url, { headers, method: "POST" }), { params })).status, 400);
+  assert.equal(backend.mock.callCount(), 0);
+  const read = () => GET(new Request(url, { headers }), { params });
+  const miss = await read();
+  assert.equal(miss.status, 409);
+  assert.equal((await miss.json()).code, "OCR_NOT_AVAILABLE");
+  assert.equal(backend.mock.callCount(), 1);
+  action = "generate";
+  reply = Response.json({ filename: "Paper.pdf", content: text });
+  const result = await POST(new Request(url, { method: "POST", headers: { ...headers, "X-Generate-OCR": "1" } }), { params });
+  assert.equal(await result.text(), text);
+  assert.match(result.headers.get("content-disposition")!, /Paper\.ocr\.md/);
+  action = "read";
+  reply = Response.json({ filename: "Paper.pdf", content: text });
+  assert.equal(await (await read()).text(), text);
+  reply = Response.json({ summary });
+  assert.equal((await read()).status, 502);
+});
+
+test("full MD only uses authorized local text and preserves every page", async (t) => {
+  const params = Promise.resolve({ id: "42", format: "full" });
+  const url = "http://localhost/api/documents/42/download/full";
+  const headers = { authorization: "Bearer fixture" };
+  const read = () => GET(new Request(url, { headers }), { params });
+  const first = "a".repeat(110000);
+  const content = `[PDF page 1]\n${first}\n\n[PDF page 2]\n最后一页`;
+  let reply = Response.json({ content, filename: "Paper.pdf", extractor_version: "poppler-layout-v1" });
+  const backend = t.mock.method(globalThis, "fetch", async (endpoint, init) => {
+    assert.match(String(endpoint), /\/api\/chat\/attachments$/);
+    assert.equal(new Headers(init.headers).get("authorization"), headers.authorization);
+    assert.deepEqual(JSON.parse(init.body), { doc_id: 42, local_full_text: true });
+    return reply;
+  });
+  assert.equal((await GET(new Request(url), { params })).status, 401);
+  assert.equal(backend.mock.callCount(), 0);
+  const full = await read();
+  assert.equal(full.status, 200);
+  assert.match(full.headers.get("content-disposition")!, /Paper\.full\.md/);
+  assert.equal(await full.text(), `## Page 1\n\n${first}\n\n## Page 2\n\n最后一页`);
+  for (const status of [403, 422, 429]) {
+    reply = Response.json({}, { status });
+    assert.equal((await read()).status, status);
+  }
+  reply = Response.json({ content: summary });
+  assert.equal((await read()).status, 422);
+  assert.equal(backend.mock.callCount(), 5);
 });

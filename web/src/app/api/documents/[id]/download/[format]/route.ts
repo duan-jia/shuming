@@ -43,19 +43,100 @@ function contentDisposition(filename: string) {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string; format: string }> }
-) {
+type DownloadContext = { params: Promise<{ id: string; format: string }> };
+
+async function downloadFullText(id: string, authorization: string) {
+  try {
+    const response = await fetch(backendUrl("/api/chat/attachments"), {
+      method: "POST",
+      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      body: JSON.stringify({ doc_id: Number(id), local_full_text: true }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) {
+      const error = response.status === 429 ? "操作频繁，请稍后重试。"
+        : response.status === 422 ? "无法在本地提取全文，请检查原始 PDF 是否可访问、是否包含文字层。"
+        : "无法读取本地论文全文。";
+      return Response.json({ error }, { status: response.status });
+    }
+    const result = await response.json();
+    if (typeof result.content !== "string" || !result.content.trim() ||
+        !result.extractor_version?.startsWith("poppler-")) {
+      return Response.json({ error: "没有可用的本地全文。" }, { status: 422 });
+    }
+    const stem = safePaperStem(result.filename || `document-${id}`);
+    const markdown = result.content.replace(/^\[PDF page (\d+)\]$/gm, "## Page $1\n");
+    return new Response(markdown, {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": contentDisposition(`${stem}.full.md`),
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch {
+    return Response.json({ error: "本地全文提取服务暂时不可用。" }, { status: 502 });
+  }
+}
+
+async function downloadOcr(id: string, authorization: string, generate: boolean) {
+  try {
+    const response = await fetch(backendUrl("/api/chat/attachments"), {
+      method: "POST",
+      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      body: JSON.stringify({ doc_id: Number(id), ocr_action: generate ? "generate" : "read" }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(110_000),
+    });
+    if (!generate && response.status === 409) {
+      return Response.json({ code: "OCR_NOT_AVAILABLE", error: "尚未生成 OCR 全文。" }, { status: 409 });
+    }
+    if (!response.ok) {
+      const error = response.status === 429 ? "操作频繁，请稍后重试。" : "无法获取 OCR 全文，请检查文档权限及 OCR 服务配置。";
+      return Response.json({ error }, { status: response.status });
+    }
+    const result = await response.json();
+    if (typeof result.content !== "string" || !result.content.trim()) {
+      return Response.json({ error: "OCR 未返回可用的正文。" }, { status: 502 });
+    }
+    const stem = safePaperStem(result.filename || `document-${id}`);
+    return new Response(result.content, {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": contentDisposition(`${stem}.ocr.md`),
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch {
+    return Response.json({ error: "OCR 服务超时或暂时不可用，请稍后重试。" }, { status: 502 });
+  }
+}
+
+export async function POST(request: Request, { params }: DownloadContext) {
+  const { id, format } = await params;
+  if (format !== "ocr" || request.headers.get("X-Generate-OCR") !== "1") {
+    return Response.json({ error: "需要确认生成 OCR 全文。" }, { status: 400 });
+  }
+  return download(request, id, format, true);
+}
+
+export async function GET(request: Request, { params }: DownloadContext) {
+  const { id, format } = await params;
+  return download(request, id, format, false);
+}
+
+async function download(request: Request, id: string, format: string, generate: boolean) {
   const authorization = request.headers.get("authorization") || "";
   if (!authorization.startsWith("Bearer ")) {
     return Response.json({ error: "登录状态无效，请重新登录。" }, { status: 401 });
   }
 
-  const { id, format } = await params;
-  if (!/^[1-9]\d*$/.test(id) || (format !== "pdf" && format !== "md")) {
+  if (!/^[1-9]\d*$/.test(id) || Number(id) > 2147483647 || !["pdf", "md", "full", "ocr"].includes(format)) {
     return Response.json({ error: "下载参数无效。" }, { status: 400 });
   }
+
+  if (format === "full") return downloadFullText(id, authorization);
+  if (format === "ocr") return downloadOcr(id, authorization, generate);
 
   let backendResponse: Response;
   try {

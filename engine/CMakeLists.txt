@@ -131,6 +131,13 @@ if(FASTLLM_BUILD_TESTS)
     target_link_libraries(conversation-history-test PRIVATE nlohmann_json::nlohmann_json)
     target_compile_options(conversation-history-test PRIVATE -UNDEBUG)
     add_test(NAME conversation-history-test COMMAND conversation-history-test)
+    add_executable(file-request-test tests/file_request_test.cpp src/inference/remote_engine.cpp)
+    target_include_directories(file-request-test PRIVATE include)
+    target_compile_definitions(file-request-test PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
+    target_link_libraries(file-request-test PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog
+        httplib::httplib OpenSSL::SSL OpenSSL::Crypto pthread)
+    target_compile_options(file-request-test PRIVATE -UNDEBUG)
+    add_test(NAME file-request-test COMMAND file-request-test)
     add_executable(agent-journal-test tests/agent_journal_test.cpp
         src/persistence/agent_repository.cpp src/persistence/message_repository.cpp
         src/persistence/session_repository.cpp src/persistence/mysql_pool.cpp)

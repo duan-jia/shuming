@@ -28,7 +28,7 @@ int main() {
     const auto session = "journal-" + suffix;
     const auto request = "request-" + suffix;
     assert(sessions.create_session(session, 101, 202, "Journal test", "fixture"));
-    assert(display.insert_chat_pair(session, "old question", "old answer", 1, 1));
+    assert(display.insert_chat_pair(session, "old question", "old answer", 1, 1, "", "[]", R"([{"doc_id":6}])"));
     const nlohmann::json attachments = nlohmann::json::array({{{"doc_id", 7}, {"source_sha256", "fixture-sha"}}});
     assert(journal.begin(session, request, "fixture", "new question", attachments));
     ChatMessage call{"assistant", "Checking", "reason"};
@@ -45,6 +45,9 @@ int main() {
     const auto history = reloaded.history(session);
     assert(history.size() == 6); // legacy pair + canonical four; display pair is not duplicated
     assert(history[1].content.find("tool use cannot be confirmed") != std::string::npos);
+    assert(history[0].attachments.at(0).at("doc_id") == 6);
+    assert(history[1].attachments.empty());
+    assert(history[2].attachments == attachments);
     assert(history[3].tool_calls[0]["id"] == history[4].tool_call_id);
     assert(history[4].content.find("secret") == std::string::npos);
     assert(reloaded.attachments(session) == attachments);

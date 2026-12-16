@@ -14,6 +14,7 @@ public:
     bool is_loaded() const override { return true; }
     std::string model_name() const override { return model_; }
     bool supports_tools() const override { return true; }
+    bool supports_files() const override;
     bool supports_images() const override { return supports_images_; }
     int estimate_input_tokens(const std::string& prompt, const InferParams& params) override;
 

@@ -119,6 +119,8 @@ void LlmEngine::stream_complete(const std::string& prompt, const InferParams& pa
     if (!params.system_prompt.empty()) {
         full_prompt = params.system_prompt + "\n\n";
     }
+    // The embedded completion engine consumes a flat prompt, not chat messages.
+    for (const auto& turn : params.history) full_prompt += turn.document_prefix;
     full_prompt += prompt;
 
     auto tokens = tokenize(full_prompt, true);

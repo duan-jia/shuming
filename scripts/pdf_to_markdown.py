@@ -87,9 +87,14 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
-def extract_pdf(path: Path, max_chars: int, cache_directory: Path | None = None) -> tuple[str, int, int]:
-    extracted = extract_pages(path, cache_directory or Path(os.environ.get("PDF_PROCESSED_DIR", str(project_root() / "data/processed"))) / "pdf-text")
-    pages = [clean_text(page["text"]) for page in extracted["pages"]]
+def extract_pdf(path: Path, max_chars: int, cache_directory: Path | None = None,
+                use_ocr: bool = False) -> tuple[str, int, int]:
+    if use_ocr:
+        from document_api import configured_provider, ocr_pages
+        pages = [clean_text(text) for text in ocr_pages(configured_provider("ocr").ocr(path.read_bytes()))]
+    else:
+        directory = cache_directory or Path(os.environ.get("PDF_PROCESSED_DIR", str(project_root() / "data/processed"))) / "pdf-text"
+        pages = [clean_text(page["text"]) for page in extract_pages(path, directory)["pages"]]
     nonempty = [(index + 1, text) for index, text in enumerate(pages) if text]
     if not nonempty:
         raise RuntimeError("PDF contains no extractable text; scanned PDFs are not supported")
@@ -102,7 +107,7 @@ def extract_pdf(path: Path, max_chars: int, cache_directory: Path | None = None)
         selected = [(number, text[:per_page]) for number, text in nonempty]
 
     context = "\n\n".join(
-        f"--- Page {number} ---\n{text}" for number, text in selected
+        f"## Page {number}\n\n{text}" for number, text in selected
     )[:max_chars]
     return context, len(pages), full_length
 
@@ -176,6 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Maximum extracted characters sent to the model")
     parser.add_argument("--timeout", type=int, default=180, help="Model API timeout in seconds")
     parser.add_argument("--force", action="store_true", help="Replace an existing matching result")
+    parser.add_argument("--ocr", action="store_true", help="Send PDF to the configured OCR provider before generating the card")
     parser.add_argument("--dry-run", action="store_true",
                         help="Validate and extract the PDF without calling the model or writing output")
     return parser
@@ -192,13 +198,17 @@ def main() -> int:
     try:
         validate_pdf(source)
         source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+        markdown_path = output_dir / f"{source.stem}.md"
+        json_path = output_dir / f"{source.stem}.json"
+        if not args.dry_run and not args.force and (markdown_path.exists() or json_path.exists()):
+            raise RuntimeError("output already exists; use --force to replace it")
+        if args.dry_run and args.ocr:
+            raise ValueError("--dry-run cannot send files to OCR")
         if args.dry_run:
             with tempfile.TemporaryDirectory(prefix="pdf-text-dry-run-") as temporary:
                 context, page_count, extracted_chars = extract_pdf(source, args.max_chars, Path(temporary))
         else:
-            context, page_count, extracted_chars = extract_pdf(source, args.max_chars, output_dir / "pdf-text")
-        markdown_path = output_dir / f"{source.stem}.md"
-        json_path = output_dir / f"{source.stem}.json"
+            context, page_count, extracted_chars = extract_pdf(source, args.max_chars, output_dir / "pdf-text", args.ocr)
 
         if args.dry_run:
             print(json.dumps({
@@ -210,10 +220,6 @@ def main() -> int:
                 "selected_chars": len(context),
             }, ensure_ascii=False))
             return 0
-
-        if markdown_path.exists() or json_path.exists():
-            if not args.force:
-                raise RuntimeError("output already exists; use --force to replace it")
 
         endpoint, model, api_key = load_remote_config(config_path)
         raw = call_model(endpoint, model, api_key, build_prompt(source.name, context), args.timeout)

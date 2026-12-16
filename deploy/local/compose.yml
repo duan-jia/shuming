@@ -28,6 +28,9 @@ services:
         condition: service_healthy
     environment:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      SHUMING_FILES_PROVIDER: ${SHUMING_FILES_PROVIDER:-}
+      SHUMING_OCR_PROVIDER: ${SHUMING_OCR_PROVIDER:-}
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       DEEPSEEK_SEARCH_API_KEY: ${DEEPSEEK_SEARCH_API_KEY:-}
     command: [--config, /app/config.json, --port, '9006', --embedding-model, /models/bge-small-zh-v1.5-q4_k_m.gguf, --rag-dir, /app/data/rag]
     volumes:

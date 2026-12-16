@@ -103,9 +103,13 @@ def main():
     chats = [item for item in requests if item.get('stream')]
     assert len(cards) == 1 and len(chats) == 2, (len(cards), len(chats))
     for chat in chats:
-        prompt = chat['messages'][-1]['content']
+        users = [m['content'] for m in chat['messages'] if m['role'] == 'user']
+        prompt = users[0]
+        assert prompt.endswith('Analyze the attached paper.')
+        assert sum(text.count('[PDF page 1]') for text in users) == 1
         assert 'row 59' in prompt and 'page 4' in prompt and '[PDF page 4]' in prompt
         assert prompt.count('[PDF page 1]') == 1
+    assert users == [prompt, 'Continue analyzing page four.']
     args.fixture_directory.joinpath('state.json').write_text(json.dumps({'doc_id': doc, 'session_id': sid, 'other_id': other['id']}))
     print('PASS: real PDF upload, dedup, disk cache reuse, complete text at mock provider, follow-up, attachment persistence, no full text in messages, tenant isolation and auth')
 

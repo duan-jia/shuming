@@ -26,6 +26,15 @@ def main():
     args = json.loads(sys.argv[1])
     source = '/proc/self/fd/3'
     if args.get('representation') == 'attachment':
+        if args.get('mode', 'local') != 'local':
+            from document_api import attachment
+            from urllib.error import HTTPError
+            try:
+                return attachment(source, args)
+            except HTTPError as error:
+                return {'error': f'Document provider returned HTTP {error.code}'}
+            except Exception:
+                return {'error': 'Document processing failed. Check provider settings, PDF and network.'}
         extracted = extract_pages(source, args['cache_directory'], pass_fds=(3,))
         if not extracted['text_chars']:
             raise ValueError('PDF has no extractable text')
