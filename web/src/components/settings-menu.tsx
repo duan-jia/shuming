@@ -11,8 +11,10 @@ function SettingsIcon({ type }: { type: "settings" | "password" | "users" | "log
   </svg>;
 }
 
-export function SettingsMenu({ role, onNavigate, onLogout }: {
+export function SettingsMenu({ role, showProgress, onToggleProgress, onNavigate, onLogout }: {
   role: "admin" | "user" | "guest";
+  showProgress: boolean;
+  onToggleProgress: () => void;
   onNavigate: (view: "password" | "quotas") => void;
   onLogout: () => Promise<void>;
 }) {
@@ -42,9 +44,13 @@ export function SettingsMenu({ role, onNavigate, onLogout }: {
       <svg className="settings-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
     </summary>
     <nav className="account-settings-menu" aria-label="账户设置">
+      <button type="button" role="switch" aria-checked={showProgress} disabled={pending} onClick={onToggleProgress}>
+        <span>显示思考和工具流程</span>
+        <span className="settings-switch" aria-hidden="true" />
+      </button>
       {role !== "guest" && <button type="button" disabled={pending} onClick={() => navigate("password")}><SettingsIcon type="password" /><span>修改密码</span></button>}
       {role === "admin" && <button type="button" disabled={pending} onClick={() => navigate("quotas")}><SettingsIcon type="users" /><span>用户管理</span></button>}
-      {role !== "guest" && <div className="settings-divider" />}
+      <div className="settings-divider" />
       <button type="button" className="settings-logout" disabled={pending} onClick={async () => {
         if (details.current) details.current.open = false;
         setPending(true);

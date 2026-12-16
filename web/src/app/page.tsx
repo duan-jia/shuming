@@ -80,8 +80,10 @@ function SupportCredit({ className = "" }: { className?: string }) {
     <span className={`support-credit ${className}`}>
       <span>Supported by</span>
       <a className="support-brand" href="https://github.com/duan-jia/shuming" target="_blank" rel="noopener noreferrer" aria-label="查看 shuming GitHub 项目（在新标签页打开）" title="查看 GitHub 项目（在新标签页打开）">
-        <Image src="/shuming-icon.png" alt="" width={18} height={18} className="support-logo" />
-        <span>shuming · GitHub</span>
+        <span>shuming</span>
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 .7a11.6 11.6 0 0 0-3.67 22.61c.58.11.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.73 1.27 3.39.97.11-.75.41-1.27.74-1.56-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.19-3.12-.12-.29-.51-1.47.12-3.07 0 0 .97-.31 3.19 1.19a11.02 11.02 0 0 1 5.8 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.6.24 2.78.12 3.07.74.81 1.19 1.85 1.19 3.12 0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.18c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z" />
+        </svg>
       </a>
     </span>
   );
@@ -167,6 +169,15 @@ export default function Home() {
   const [token, setToken] = useState("");
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(0);
+  const [showProgress, setShowProgress] = useState(true);
+  const progressKey = useRef("");
+  function toggleProgress() {
+    const next = !showProgress;
+    setShowProgress(next);
+    try {
+      localStorage.setItem(progressKey.current, String(next));
+    } catch { /* The switch still works when browser storage is disabled. */ }
+  }
   const [userRole, setUserRole] = useState<"admin" | "user" | "guest">("user");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -225,8 +236,16 @@ export default function Home() {
   useEffect(() => {
     const unsubscribe = subscribeAuth(auth => {
       if (auth) {
+        const key = `shuming.showProgress:${auth.user.tenant_id}:${auth.user.id}`;
+        if (progressKey.current !== key) {
+          progressKey.current = key;
+          try {
+            setShowProgress(localStorage.getItem(key) !== "false");
+          } catch { setShowProgress(true); }
+        }
         setToken(auth.token); setLoggedIn(true); setUserRole(auth.user.role); setCurrentUserId(auth.user.id); setPassword("");
       } else {
+        progressKey.current = "";
         ++navigationVersion.current;
         for (const controller of requests.current.values()) controller.abort();
         requests.current.clear(); attachmentController.current?.abort();
@@ -253,7 +272,7 @@ export default function Home() {
     // Scroll only the message pane, before paint. scrollIntoView also moves
     // ancestor scroll containers and can pull the composer out of the viewport.
     if (activeView === "chat" && followOutput.current && pane) pane.scrollTop = pane.scrollHeight;
-  }, [messages, activeView]);
+  }, [messages, activeView, showProgress]);
 
   useEffect(() => {
     const pending = requests.current;
@@ -930,7 +949,7 @@ export default function Home() {
         </div>
         <div className="shrink-0 border-t border-line p-4">
           {userRole === "guest" && <p className="mb-3 text-sm text-neutral-400">游客体验 · 15 分钟有效</p>}
-          <SettingsMenu role={userRole}
+          <SettingsMenu role={userRole} showProgress={showProgress} onToggleProgress={toggleProgress}
             onNavigate={view => { setActiveView(view); setSidebarOpen(false); setUploadNotice(null); }}
             onLogout={async () => {
               try { await logoutAuth(); }
@@ -944,9 +963,9 @@ export default function Home() {
         <header className={`flex shrink-0 items-center justify-between bg-background px-5 py-4 ${activeView === "chat" ? "chat-navigation md:hidden" : "chat-header"}`}>
           <div className="flex items-center gap-3">
             <button className="rounded-lg border border-line px-2.5 py-1.5 text-neutral-300 md:hidden" aria-label="打开导航" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
-            {activeView === "documents" && <h1 className="text-sm font-medium">文档管理</h1>}
-            {activeView === "quotas" && <h1 className="text-sm font-medium">用户管理</h1>}
-            {activeView === "password" && <h1 className="text-sm font-medium">修改密码</h1>}
+            {activeView === "documents" && <h1 className="text-base font-medium">文档管理</h1>}
+            {activeView === "quotas" && <h1 className="text-base font-medium">用户管理</h1>}
+            {activeView === "password" && <h1 className="text-base font-medium">修改密码</h1>}
           </div>
           {activeView === "documents" && (
             <div className="flex items-center gap-2">
@@ -1013,11 +1032,11 @@ export default function Home() {
                 <article key={msg.id} className={`message-row ${msg.role}`} aria-label={msg.role === "user" ? "你的问题" : "EMOS Chatbot 的回答"}>
                   <div className="message-body" aria-busy={msg.isStreaming}>
                     {msg.role === "assistant" ? <>
-                      {msg.reasoning && <details className="reasoning-panel" open={msg.isStreaming}><summary>{msg.isReasoning ? "正在思考…" : "思考过程"}</summary><div>{msg.reasoning}</div></details>}
-                      <AgentProgress turn={msg.agentTurn || 0} tools={msg.tools || []} streaming={msg.isStreaming} />
+                      {showProgress && msg.reasoning && <details className="reasoning-panel" open={msg.isStreaming}><summary>{msg.isReasoning ? "正在思考…" : "思考过程"}</summary><div>{msg.reasoning}</div></details>}
+                      {showProgress && <AgentProgress turn={msg.agentTurn || 0} tools={msg.tools || []} streaming={msg.isStreaming} />}
                       <MarkdownContent content={msg.content} />
                       {!msg.isStreaming && <SourceFiles files={msg.sourceFiles || []} token={token} />}
-                      {msg.isStreaming && <div className="generation-status" role="status"><span className="stream-dot" aria-hidden="true" /><span>{msg.toolStatus || (msg.isReasoning ? "正在思考…" : "正在生成回答…")}</span></div>}
+                      {msg.isStreaming && <div className="generation-status" role="status"><span className="stream-dot" aria-hidden="true" /><span>{(showProgress && msg.toolStatus) || (showProgress && msg.isReasoning ? "正在思考…" : "正在生成回答…")}</span></div>}
                       {msg.notice && <p role="status" className="message-notice">{msg.notice}</p>}
                     </> : <><p className="user-content">{msg.content}</p>
                       {!!msg.attachments?.length && <SourceFiles files={msg.attachments} token={token} label="附件" />}</>}
@@ -1089,7 +1108,7 @@ export default function Home() {
                     }}>
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
-                          <h3 className="whitespace-normal font-medium leading-6 [overflow-wrap:anywhere]">{paperTitle(doc)}</h3>
+                          <h3 className="whitespace-normal text-base font-medium leading-6 [overflow-wrap:anywhere]">{paperTitle(doc)}</h3>
                           <p className="mt-1 text-xs leading-5 text-neutral-400">
                             {[doc.publication_year, doc.publication_venue].filter(Boolean).join(" · ") || "暂无分类信息"}
                           </p>
