@@ -62,7 +62,7 @@ pull_private_image() (
   }
   case "${STAGING_IMAGE_TRANSPORT:-crane}" in
     range)
-      run_stage ranges 570s python3 "$STAGING_TRANSFER_DIR/ranged-image.py" "$image" "$work" || return 1
+      run_stage ranges 810s python3 "$STAGING_TRANSFER_DIR/ranged-image.py" "$image" "$work" || return 1
       run_stage verify 45s python3 "$STAGING_TRANSFER_DIR/verify-image.py" "$work/image.tar" "$work/manifest.json" || return 1
       run_stage load 45s docker load --input "$work/image.tar" || return 1
       run_stage inspect 10s docker image inspect "$image" >/dev/null || return 1

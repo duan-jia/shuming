@@ -30,7 +30,7 @@ INDEXES = {'application/vnd.oci.image.index.v1+json', 'application/vnd.docker.di
 LAYERS = {'application/vnd.oci.image.layer.v1.tar+gzip', 'application/vnd.oci.image.layer.v1.tar',
           'application/vnd.docker.image.rootfs.diff.tar.gzip'}
 METADATA_LIMIT = 4 * 1024 * 1024
-CHUNK = 128 * 1024
+CHUNK = 256 * 1024
 WORKERS = 8
 CACHE_LIMIT = 512 * 1024 * 1024
 
@@ -44,7 +44,7 @@ class Retry(Failure):
 
 
 class Budget:
-    def __init__(self, seconds=540, clock=time.monotonic):
+    def __init__(self, seconds=780, clock=time.monotonic):
         self.clock = clock
         self.end = clock() + seconds
         self.cancel = threading.Event()
@@ -94,7 +94,7 @@ def read_auth(directory):
 
 def read_some(response, size):
     # read1 avoids waiting for a whole buffer from a slow trickle. Recheck the
-    # image-wide budget between socket reads; outer570s is the hard backstop.
+    # image-wide budget between socket reads; outer 810s is the hard backstop.
     return getattr(response, 'read1', response.read)(size)
 
 
