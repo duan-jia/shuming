@@ -39,7 +39,7 @@ test('prefetch is gated by the existing isolation guard and deploy remains offli
   assert.ok(fetch);
   assert.ok(fetch.indexOf('python3 deploy/staging/guard.py') < fetch.indexOf('docker login'));
   for (const image of ['$BACKEND_IMAGE', '$MCP_IMAGE', 'mirror.ccs.tencentyun.com/library/mysql:8.4']) {
-    assert.ok(fetch.includes(`fetch_with_budget ${image.startsWith('$') ? '720s "' + image + '"' : '120s ' + image}`));
+    assert.ok(fetch.includes(`fetch_with_budget ${image.startsWith('$') ? '960s "' + image + '"' : '120s ' + image}`));
   }
   assert.ok(fetch.includes('export STAGING_OFFLINE=0'));
   assert.ok(fetch.includes('source deploy/staging/pull-images.sh; pull_image "$1"'));
