@@ -73,7 +73,8 @@ std::vector<ChatMessage> AgentRepository::history(const std::string& session) {
     // Limit requests, not individual events, so a retained batch is never split.
     // Legacy rows remain readable but explicitly carry no tool execution evidence.
     const auto sql = "SELECT payload,request_id FROM ("
-        "SELECT JSON_OBJECT('role',m.role,'content',m.content,'reasoning_content',COALESCE(m.reasoning,'')) payload,"
+        "SELECT JSON_OBJECT('role',m.role,'content',m.content,'reasoning_content',COALESCE(m.reasoning,''),"
+        "'attachments',m.rag_references) payload,"
         "'' request_id,m.created_at started,m.id ordinal FROM "
         "(SELECT * FROM messages WHERE session_id=" + qsession
         + " AND request_id IS NULL ORDER BY id DESC LIMIT 200) m UNION ALL "
@@ -89,6 +90,14 @@ std::vector<ChatMessage> AgentRepository::history(const std::string& session) {
             auto message = message_from_record(nlohmann::json::parse(row[0]), row[1] ? row[1] : "");
             if (message.request_id.empty() && message.role == "assistant")
                 message.content += "\n[Legacy turn: tool execution records were not retained; tool use cannot be confirmed.]";
+            if (message.role == "tool" && !message.request_id.empty() && !message.attachments.empty()) {
+                // Tool-loaded papers belong to this request's user turn, never to the tool payload on the wire.
+                for (auto it = messages.rbegin(); it != messages.rend() && it->request_id == message.request_id; ++it) {
+                    if (it->role != "user") continue;
+                    it->attachments.push_back(message.attachments.front());
+                    break;
+                }
+            }
             messages.push_back(std::move(message));
         }
     } catch (...) { mysql_free_result(res); throw; }

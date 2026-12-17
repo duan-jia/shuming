@@ -19,6 +19,7 @@ struct InferRequest {
     std::string prompt;
     std::string system_prompt;
     std::vector<ChatMessage> history;
+    std::vector<std::string> file_ids;
     int max_tokens = 512;
     float temperature = 0.7f;
     float top_p = 0.9f;

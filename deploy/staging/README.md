@@ -323,11 +323,11 @@ pkg-containers.githubusercontent.com, with no userinfo, fragment, alternate port
 or Authorization on any redirected request. Short-lived storage401/403 responses
 restart from the original registry endpoint, never from a saved signed URL.
 
-Ranges are128KiB, at most8 workers, with2 attempts per chunk. Retained prefixes
-resume at their exact offset; completed chunks remain while others retry.
+Ranges use 256 KiB chunks with up to 8 workers and 2 attempts per chunk. Retained prefixes
+resume at their exact offset. Completed chunks remain while others retry.
 Every response must be206 with exact Content-Range/total and identity encoding.
 A server ignoring Range with200 fails closed, without appending its body.
-The540-second image-wide budget is rechecked between socket reads;570-second
+The helper checks the 780-second image budget between socket reads. An 810-second
 outer timeout is a hard backstop. No whole-image retry extends that budget.
 Limits:128 layers,4MiB metadata/config,2GiB per blob,4GiB total compressed data.
 A2-copy compressed working-set estimate retains20% of current free space; it
@@ -350,20 +350,19 @@ verify that; it may migrate the isolated DB/write fixtures/finally stop services
 No old run should be retried to pick up this implementation.
 
 
-#### Measured Range budget calibration (Nov25, converged)
-Run45352557117 retained about90.67/111.86MB in360s. The linear~445s estimate
-is NOT a throughput guarantee. Range now has a540s image-wide budget and570s
-hard backstop;8 workers/128KiB/2 chunk attempts and full integrity checks remain.
-Each GHCR whole pipeline has720s+10s kill grace, including download, verify45s,
-load45s, inspect10s and probe20s plus its bounded cleanup. No whole-image retry.
+#### Range budget calibration
 
-The fetch step remains30min. Inclusive ceilings (kill grace already included):
-backend730s +MCP730s +MySQL130s +login30s +guard25s +mkdir10s +logout15s
-+auth-directory removal25s +bookkeeping allowance30s =1725s.
-Explicit unused margin:75s below1800s. There is no double-counted grace.
-Cleanup logout/removal have their own reserved windows, not a reliance on the
-top-level30min kill. A cleanup timeout is failure, not claimed clean.
-The whole-image720s window includes post-download checks; any slow stage fails
-closed rather than skipping integrity. Frontend is hosted-build-only, not part
-of the CI staging runtime. Deploy/E2E10min and finalstop2min are separate existing
+Run 49802016375 retained about 103.4 of 111.8 MB in 540 seconds. At that
+rate a cold transfer would take roughly 584 seconds. The 780-second budget
+allows for slower transfers. Doubling the chunk size halves the number of
+registry round trips for large layers. Actual throughput depends on the runner.
+
+Each private image gets 960 seconds plus 10 seconds of kill grace. This covers
+the range backstop, verification (45 seconds), load (45 seconds), inspection
+(10 seconds), unpack probe and cleanup. All integrity checks remain mandatory.
+
+The 38-minute fetch step reserves 970 seconds per private image, 130 for MySQL,
+30 for login, 25 for the guard, 10 for directory creation, 15 for logout, 25
+for auth removal and 30 for bookkeeping. These limits include kill grace and
+total 2205 seconds, leaving 75 seconds spare. Deploy and final cleanup have separate
 steps. No actual deployment/E2E success is implied by this budget calculation.

@@ -177,9 +177,19 @@ test('background replies and session navigation stay isolated', { timeout: 90000
     await evaluate(`window.mock.emit('A',{type:'tool_start',name:'search_knowledge',tool_call_id:'search-1'})`);
     await wait(`document.querySelector('.generation-status')?.innerText.includes('正在知识库检索')`);
     assert.equal(await evaluate(`document.querySelector('.agent-progress li').innerText.includes('进行中')`), true);
+    const progressSwitch = 'document.querySelector(\'.account-settings [role="switch"]\')';
+    await click('设置');
+    assert.equal(await evaluate(`${progressSwitch}.getAttribute('aria-checked')`), 'true');
+    await click('显示思考和工具流程');
+    await wait(`!document.querySelector('.reasoning-panel') && document.querySelector('.generation-status').innerText === '正在生成回答…'`);
+    assert.equal(await evaluate(`${progressSwitch}.getAttribute('aria-checked')`), 'false');
     // Providers may reuse a tool-call ID in a later model turn.
     await evaluate(`window.mock.emit('A',{type:'tool_end',name:'search_knowledge',tool_call_id:'search-1',is_error:false});window.mock.emit('A',{type:'agent_turn',turn:2});window.mock.emit('A',{type:'tool_start',name:'fetch_knowledge',tool_call_id:'search-1'});window.mock.emit('A',{type:'tool_end',name:'fetch_knowledge',tool_call_id:'search-1',is_error:true})`);
+    await wait(`document.querySelector('.generation-status').innerText === '正在生成回答…'`);
+    await click('显示思考和工具流程');
+    await click('设置');
     await wait(`document.querySelector('.agent-progress li[data-status="failed"]')!==null`);
+    assert.equal(await evaluate(`document.querySelector('.reasoning-panel').innerText.includes('先检索实验室资料')`), true);
     assert.equal(await evaluate(`document.querySelectorAll('.agent-progress li').length`), 2);
     assert.equal(await evaluate(`document.querySelector('.agent-progress li').innerText.includes('已完成')`), true);
     const progressShot = await command('Page.captureScreenshot', { format: 'png' });
@@ -333,6 +343,7 @@ test('background replies and session navigation stay isolated', { timeout: 90000
     await send('自动创建并生成');
     await wait(`(document.querySelector('.composer-send').textContent==='停止生成')`);
     await evaluate(`document.querySelector('.account-settings').open = true`);
+    await click('显示思考和工具流程');
     await click('退出登录');
     await wait(`document.querySelector('input[type="password"]')!==null`);
     await evaluate(`(() => { const input = document.querySelector('input[autocomplete="username"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'test'); input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
@@ -340,6 +351,7 @@ test('background replies and session navigation stay isolated', { timeout: 90000
     await click('登录');
     await wait(`document.body.innerText.includes('会话A')`);
     assert.equal(await evaluate('window.mock.created.length'), 2, 'Logging in again must not create another session');
+    assert.equal(await evaluate(`${progressSwitch}.getAttribute('aria-checked')`), 'false');
     assert.equal(await evaluate(`document.body.innerText.includes('仍在后台')`), false);
     assert.deepEqual(errors, []);
   } finally {

@@ -1,5 +1,6 @@
 """Only new budget calibration contracts; no network/Docker or repeated full suite."""
 import importlib.util
+import re
 from pathlib import Path
 import unittest
 
@@ -13,27 +14,27 @@ class RangeBudgetTests(unittest.TestCase):
     def test_measured_default_remains_a_hard_deadline(self):
         now = [100]
         budget = module.Budget(clock=lambda: now[0])
-        self.assertEqual(budget.end, 640)
-        now[0] = 639
+        self.assertEqual(budget.end, 880)
+        now[0] = 879
         self.assertEqual(budget.check(), 1)
-        now[0] = 640
+        now[0] = 880
         with self.assertRaises(module.Failure):
             budget.check()
 
-    def test_entire_fetch_fits_existing_thirty_minute_ceiling(self):
+    def test_entire_fetch_fits_step_deadline(self):
         workflow = (ROOT / '.github/workflows/staging-e2e.yml').read_text()
         fetch = workflow.split('- name: Fetch private images', 1)[1].split('- name: Deploy stack', 1)[0]
-        self.assertIn('timeout-minutes: 30', fetch)
-        self.assertEqual(fetch.count('fetch_with_budget 720s'), 2)
-        self.assertIn('fetch_with_budget 120s', fetch)
+        ceiling = int(re.search(r'timeout-minutes: (\d+)', fetch)[1]) * 60
+        images = [int(x) for x in re.findall(r'fetch_with_budget (\d+)s', fetch)]
+        self.assertEqual(images, [960, 960, 120])
         self.assertIn('20s docker login', fetch)
-        self.assertEqual(2 * 730 + 130 + 30 + 25 + 10 + 15 + 25 + 30, 1725)
-        self.assertLess(1725, 30 * 60)
+        total = sum(seconds + 10 for seconds in images) + 30 + 25 + 10 + 15 + 25 + 30
+        self.assertGreaterEqual(ceiling - total, 75)
         self.assertIn('20s rm -rf -- "$DOCKER_CONFIG"', fetch)
         self.assertIn('20s python3 deploy/staging/guard.py', fetch)
         script = (ROOT / 'deploy/staging/pull-images.sh').read_text()
         section = script.split('    range)', 1)[1].split('    crane)', 1)[0]
-        for expected in ('ranges 570s', 'verify 45s', 'load 45s', 'inspect 10s'):
+        for expected in ('ranges 810s', 'verify 45s', 'load 45s', 'inspect 10s'):
             self.assertIn(expected, section)
         self.assertIn('20s docker create', script)
         self.assertIn('5s docker rm', script)

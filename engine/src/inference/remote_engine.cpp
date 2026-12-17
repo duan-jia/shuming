@@ -2,6 +2,7 @@
 #include "agent/conversation_history.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <vector>
 #include <chrono>
 #include <map>
@@ -17,6 +18,16 @@ RemoteEngine::RemoteEngine(const std::string& endpoint, const std::string& model
                            const std::string& api_key, int context_window_tokens, bool supports_images)
     : endpoint_(endpoint), model_(model), api_key_(api_key),
       context_window_tokens_(context_window_tokens > 0 ? context_window_tokens : 8192), supports_images_(supports_images) {}
+
+bool RemoteEngine::supports_files() const {
+    const auto* provider = std::getenv("SHUMING_FILES_PROVIDER");
+    const auto* key = std::getenv("DEEPSEEK_API_KEY");
+    auto endpoint = endpoint_;
+    if (!endpoint.empty() && endpoint.back() == '/') endpoint.pop_back();
+    return provider && std::string(provider) == "deepseek" && key && *key && api_key_ == key
+        && model_ == "deepseek-flash"
+        && (endpoint == "https://api.deepseek.com" || endpoint == "https://api.deepseek.com/v1");
+}
 
 struct StreamCtx {
     std::function<void(const std::string&)> on_token;
@@ -109,16 +120,28 @@ static bool build_messages(const std::string& prompt, const InferParams& params,
         return false;
     }
     auto turns = conversation_turns(params.history);
-    size_t first_selected = turns.size();
-    size_t selected_tokens = 0;
-    while (first_selected > 0) {
-        const auto& turn = turns[first_selected - 1];
-        nlohmann::json serialized = nlohmann::json::array();
-        for (const auto& message : turn) serialized.push_back(message_to_record(message));
-        size_t turn_tokens = estimate_messages(serialized);
-        if (required_tokens + selected_tokens + turn_tokens > input_budget) break;
-        selected_tokens += turn_tokens;
-        --first_selected;
+    // Keep attachment turns at their original positions, even when older ordinary
+    // turns must be trimmed. Never answer silently without the referenced paper.
+    std::vector<bool> selected(turns.size());
+    std::vector<size_t> costs;
+    for (size_t i = 0; i < turns.size(); ++i) {
+        auto serialized = nlohmann::json::array();
+        for (const auto& message : turns[i]) {
+            serialized.push_back(model_message(message));
+            if (!message.document_prefix.empty() || !message.file_ids.empty()) selected[i] = true;
+        }
+        costs.push_back(estimate_messages(serialized));
+        if (selected[i]) required_tokens += costs.back();
+    }
+    if (required_tokens > input_budget) {
+        error = "PDF conversation exceeds the configured remote context window";
+        return false;
+    }
+    for (size_t i = turns.size(); i > 0; --i) {
+        if (selected[i - 1]) continue;
+        if (required_tokens + costs[i - 1] > input_budget) break;
+        selected[i - 1] = true;
+        required_tokens += costs[i - 1];
     }
 
     messages = nlohmann::json::array();
@@ -128,25 +151,18 @@ static bool build_messages(const std::string& prompt, const InferParams& params,
             {"content", params.system_prompt}
         });
     }
-    for (size_t i = first_selected; i < turns.size(); ++i) {
+    for (size_t i = 0; i < turns.size(); ++i) {
+        if (!selected[i]) continue;
         for (const auto& message : turns[i]) {
-            auto serialized = message_to_record(message);
+            auto serialized = model_message(message);
             if (message.role == "assistant" && !params.tools.empty())
                 serialized["reasoning_content"] = message.reasoning;
             else serialized.erase("reasoning_content");
             messages.push_back(std::move(serialized));
         }
     }
-    messages.push_back({
-        {"role", "user"},
-        {"content", prompt}
-    });
-
+    messages.push_back({{"role", "user"}, {"content", user_content(prompt, params.file_ids)}});
     for (const auto& message : params.tool_messages) messages.push_back(message);
-
-    if (first_selected > 0) {
-        spdlog::debug("RemoteEngine trimmed {} old conversation turn(s)", first_selected);
-    }
     return true;
 }
 
@@ -277,6 +293,14 @@ void RemoteEngine::stream_complete(
     std::function<void(const std::string&)> on_reasoning,
     std::function<void(const InferResult&)> on_done) {
 
+    const bool has_files = !params.file_ids.empty() || std::any_of(params.history.begin(), params.history.end(),
+        [](const auto& item) { return !item.file_ids.empty(); });
+    if (has_files && !supports_files()) {
+        InferResult result;
+        result.error = "Files API unavailable for this model";
+        if (on_done) on_done(result);
+        return;
+    }
     StreamCtx ctx;
     ctx.on_token = std::move(on_token);
     ctx.on_reasoning = std::move(on_reasoning);
@@ -300,6 +324,14 @@ void RemoteEngine::stream_complete(
     }
 
     std::string body_str = body.dump();
+    // Keep ephemeral provider handles out of persistent traces.
+    if (has_files) {
+        for (auto& message : body["messages"]) {
+            if (!message["content"].is_array()) continue;
+            for (auto& part : message["content"])
+                if (part.value("type", "") == "file") part["file_id"] = "[redacted]";
+        }
+    }
     if (params.record_event && !params.record_event({{"type", "model_request"}, {"data", body}})) {
         InferResult result;
         result.error = "Cannot persist model request";

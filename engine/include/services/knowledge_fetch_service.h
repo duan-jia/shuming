@@ -33,7 +33,8 @@ public:
                        std::function<bool()> should_stop = nullptr);
     // Stable reference only: no signed URL or storage path. Null if unavailable.
     nlohmann::json download_reference(int id, const CallerContext& caller);
-    nlohmann::json attachment(int id, const CallerContext& caller);
+    nlohmann::json attachment(int id, const CallerContext& caller,
+        const std::string& mode = "local", const std::string& expected_sha = "", bool cache_only = false);
     void download(const HttpRequest& request, HttpResponse& response);
 
 private:

@@ -23,7 +23,7 @@ export function normalizeSourceFiles(value: unknown): SourceFile[] {
   return files;
 }
 
-export async function downloadDocumentFile(id: number, filename: string, format: "pdf" | "md", token: string): Promise<void> {
+export async function downloadDocumentFile(id: number, filename: string, format: "pdf" | "md" | "full", token: string): Promise<void> {
   if (!token || !Number.isSafeInteger(id) || id < 1) throw new Error("登录状态无效，请重新登录。");
   const response = await fetch(`/api/documents/${id}/download/${format}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -42,7 +42,9 @@ export async function downloadDocumentFile(id: number, filename: string, format:
   if (encodedName) {
     try { downloadName = decodeURIComponent(encodedName); } catch { /* Use the supplied fallback. */ }
   }
-  anchor.download = `${safePaperStem(downloadName)}.${format}`;
+  anchor.download = format === "full"
+    ? `${safePaperStem(downloadName.replace(/\.full\.md$/i, ""))}.full.md`
+    : `${safePaperStem(downloadName)}.${format}`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

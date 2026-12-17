@@ -211,7 +211,7 @@ jobs:
           tar --extract --gzip --file source.tar.gz --directory source --no-same-owner
           python3 source/deploy/staging/guard.py
       - name: Fetch private images with temporary registry credentials
-        timeout-minutes: 30
+        timeout-minutes: 38
         env:
           GHCR_TOKEN: ${{ github.token }}
           STAGING_IMAGE_TRANSPORT: range
@@ -231,16 +231,16 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | timeout --kill-after=10s 20s docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
           # Whole-image windows include verification/import/probe, not just HTTP.
-          # Inclusive ceilings:2*730 images +130 MySQL +30 login +25 guard
-          # +10 mkdir +15 logout +25 removal +30 bookkeeping =1725s.
-          # Each figure already includes its kill grace;75s remains below1800s.
+          # Inclusive ceilings are 2*970 images +130 MySQL +30 login +25 guard
+          # +10 mkdir +15 logout +25 removal +30 bookkeeping =2205s.
+          # Each figure already includes its kill grace. 75s remain below 2280s.
           # Frontend is built above but is not a service in this CI staging stack.
           export STAGING_OFFLINE=0
           fetch_with_budget() {
             timeout --kill-after=10s "$1" bash -c 'set -Eeuo pipefail; source deploy/staging/pull-images.sh; pull_image "$1"' _ "$2"
           }
-          fetch_with_budget 720s "$BACKEND_IMAGE"
-          fetch_with_budget 720s "$MCP_IMAGE"
+          fetch_with_budget 960s "$BACKEND_IMAGE"
+          fetch_with_budget 960s "$MCP_IMAGE"
           fetch_with_budget 120s mirror.ccs.tencentyun.com/library/mysql:8.4
       - name: Deploy stack and run E2E
         timeout-minutes: 10
